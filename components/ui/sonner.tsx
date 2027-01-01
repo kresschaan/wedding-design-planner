@@ -30,18 +30,20 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: cn(
-            "font-sans pr-11 shadow-lg backdrop-blur-md",
+            "items-center gap-3 font-sans pr-12 shadow-lg backdrop-blur-md",
             "border-border/70 bg-card/95 text-card-foreground",
             "dark:border-border/50 dark:bg-card/90",
           ),
           title: "text-[0.9375rem] font-medium leading-snug tracking-tight text-foreground",
           description: "text-[13px] leading-relaxed text-muted-foreground",
           closeButton: cn(
-            "!left-auto !right-3 !top-3 !translate-x-0 !translate-y-0",
-            "h-7 w-7 rounded-full border border-border/70 bg-background/90 text-muted-foreground shadow-sm",
+            "!left-auto !right-2.5 !top-1/2 !-translate-y-1/2 !translate-x-0",
+            "flex h-7 w-7 items-center justify-center rounded-full border border-border/70",
+            "bg-background/90 text-muted-foreground shadow-sm",
             "hover:bg-muted hover:text-foreground dark:bg-background/80",
           ),
-          icon: "mt-0.5 self-start",
+          icon: "flex shrink-0 items-center justify-center self-center [&_svg]:block",
+          content: "flex flex-col justify-center gap-0.5",
           success: "border-emerald-900/10 bg-gradient-to-br from-emerald-50/70 to-card dark:from-emerald-950/35 dark:to-card",
           error: "border-red-900/12 bg-gradient-to-br from-red-50/80 to-card dark:from-red-950/35 dark:to-card",
           warning: "border-amber-900/12 bg-gradient-to-br from-amber-50/80 to-card dark:from-amber-950/30 dark:to-card",

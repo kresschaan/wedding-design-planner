@@ -25,6 +25,7 @@ export const CANVAS_OBJECT_TYPES = [
   "plant_decor",
   "reserved_area",
   "church_pew",
+  "altar",
   "outdoor_tent",
   "garden_arbor",
   "text_label",

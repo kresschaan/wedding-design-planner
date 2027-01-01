@@ -50,7 +50,26 @@ function GltfModel({
   // Stock loader only — no DRACO / meshopt (assets are vendored & verified).
   const { scene } = useGLTF(asset.url, false, false);
 
-  const cloned = useMemo(() => scene.clone(true), [scene]);
+  const cloned = useMemo(() => {
+    const root = scene.clone(true);
+    if (asset.tintColor) {
+      const tint = asset.tintColor;
+      root.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const recolor = (m: THREE.Material) => {
+          const mm = m.clone() as THREE.MeshStandardMaterial;
+          if (mm.color) mm.color.set(tint);
+          if ("map" in mm) mm.map = null;
+          return mm;
+        };
+        mesh.material = Array.isArray(mesh.material)
+          ? mesh.material.map(recolor)
+          : recolor(mesh.material);
+      });
+    }
+    return root;
+  }, [scene, asset.tintColor]);
 
   const { scale, offset } = useMemo(() => {
     const box = new THREE.Box3().setFromObject(cloned);
@@ -61,18 +80,31 @@ function GltfModel({
     const ex = Math.max(size.x, 1e-4);
     const ez = Math.max(size.z, 1e-4);
     const mult = asset.scaleMultiplier ?? 1;
-    // Either scale to a fixed real-world width (e.g. chairs) or fit the model
-    // inside the object's 2D footprint.
-    const s = asset.targetWidthMeters
-      ? (asset.targetWidthMeters / Math.max(ex, ez)) * mult
-      : Math.min(fx / ex, fz / ez) * mult;
+    let s: number;
+    if (asset.targetSeatHeightMeters != null && asset.modelSeatSurfaceY != null) {
+      // Seat height drives scale so banquet chairs line up with dining-table tops.
+      s = (asset.targetSeatHeightMeters / Math.max(asset.modelSeatSurfaceY, 1e-4)) * mult;
+    } else {
+      // Fixed real-world width/height or fit inside the 2D footprint.
+      const fitScales: number[] = [];
+      if (asset.targetWidthMeters) {
+        fitScales.push(asset.targetWidthMeters / Math.max(ex, ez));
+      }
+      if (asset.targetHeightMeters) {
+        fitScales.push(asset.targetHeightMeters / Math.max(size.y, 1e-4));
+      }
+      s =
+        fitScales.length > 0
+          ? Math.min(...fitScales) * mult
+          : Math.min(fx / ex, fz / ez) * mult;
+    }
     // Center horizontally on the object and rest the base on the floor,
     // regardless of where the model's local pivot sits.
     return {
       scale: s,
       offset: [-center.x * s, -box.min.y * s, -center.z * s] as [number, number, number],
     };
-  }, [cloned, fx, fz, asset.scaleMultiplier, asset.targetWidthMeters]);
+  }, [cloned, fx, fz, asset.scaleMultiplier, asset.targetWidthMeters, asset.targetHeightMeters, asset.targetSeatHeightMeters, asset.modelSeatSurfaceY]);
 
   useEffect(() => {
     cloned.traverse((node) => {

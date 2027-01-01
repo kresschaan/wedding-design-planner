@@ -40,13 +40,13 @@ export function LayoutBallroom3DCanvas() {
   );
 
   const cam = useMemo(
-    () => ballroomPreviewCamera(canvasWidth, canvasHeight, cameraPreset),
-    [canvasWidth, canvasHeight, cameraPreset],
+    () => ballroomPreviewCamera(canvasWidth, canvasHeight, cameraPreset, venueSetting),
+    [canvasWidth, canvasHeight, cameraPreset, venueSetting],
   );
 
   return (
     <Canvas
-      key={`${cameraPreset}-${canvasWidth}-${canvasHeight}`}
+      key={`${cameraPreset}-${canvasWidth}-${canvasHeight}-${venueSetting}`}
       className="h-full w-full min-h-[min(70vh,560px)] touch-none bg-[#e8dfd6]"
       shadows
       dpr={[1, 2]}

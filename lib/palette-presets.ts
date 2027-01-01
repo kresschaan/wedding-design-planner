@@ -38,6 +38,12 @@ export const PALETTE_ITEMS: PaletteItem[] = [
     venues: ["church"],
   },
   {
+    type: "altar",
+    title: "Altar",
+    description: "Draped altar table with cross, candles, and flowers for the sanctuary.",
+    venues: ["church"],
+  },
+  {
     type: "outdoor_tent",
     title: "Outdoor tent",
     description: "Sailcloth or frame tent footprint for lawn receptions.",

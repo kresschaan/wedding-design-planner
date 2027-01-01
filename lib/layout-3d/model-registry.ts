@@ -27,8 +27,27 @@ export interface ModelAsset {
    * too small to read at a realistic human scale.
    */
   targetWidthMeters?: number;
+  /**
+   * If set with `targetWidthMeters`, uniform scale uses the smaller of the two
+   * fits so the model stays within both width and height (e.g. banquet chairs).
+   */
+  targetHeightMeters?: number;
+  /**
+   * When set with `modelSeatSurfaceY`, scale is chosen so this seat height (meters)
+   * lines up with dining tables — takes priority over width/height fits.
+   */
+  targetSeatHeightMeters?: number;
+  /** Model-space Y of the seat surface used with `targetSeatHeightMeters`. */
+  modelSeatSurfaceY?: number;
+  /** Native X/Z extent of the model before scaling (for ring-layout footprint). */
+  modelFootprintXZ?: number;
   /** Yaw offset (radians) so the model's "front" matches the canvas rotation. */
   yawOffset?: number;
+  /**
+   * If set, recolors the model's materials to this hex (and drops their base
+   * texture) — used to override a baked-in model color (e.g. white chairs).
+   */
+  tintColor?: string;
   attribution: ModelAttribution;
 }
 
@@ -57,11 +76,16 @@ const MODEL_REGISTRY: Partial<Record<CanvasObjectType, ModelAsset>> = {
   chair: {
     url: "/models/furniture/SheenChair.glb",
     fit: "fit",
-    // Banquet chair ~0.5 m wide / ~0.85 m tall so it reads at human scale next
-    // to the tables (the 2D chair footprint is far too small for 3D).
-    targetWidthMeters: 0.52,
+    // Seat height matches procedural tables at DINING_TOP_Y (0.74 m). Width follows
+    // from the model aspect ratio — do not clamp by targetWidthMeters or the chair
+    // shrinks to knee-high relative to the table.
+    targetSeatHeightMeters: 0.46,
+    modelSeatSurfaceY: 0.36,
+    modelFootprintXZ: 0.827,
     scaleMultiplier: 1.0,
     yawOffset: Math.PI,
+    // Soft white upholstery (overrides the model's default orange).
+    tintColor: "#f1efe9",
     attribution: {
       title: "Sheen Chair",
       license: "CC0 1.0",
@@ -83,16 +107,30 @@ const MODEL_REGISTRY: Partial<Record<CanvasObjectType, ModelAsset>> = {
   },
 
   // Kenney Furniture Kit (CC0) — used for utility furniture.
-  // Reception/dining tables are rendered as elegant draped-linen procedural
-  // meshes (see ElegantTable), and plant/flower decor as procedural floral
+  // Reception/dining tables are procedural legged meshes (see ElegantTable /
+  // LeggedBanquetTable), and plant/flower decor as procedural floral
   // arrangements (see FloralArrangement), for a more wedding-appropriate look.
   registration_table: kenney("kenney-desk.glb", 1.0),
   bar_area: kenney("kenney-kitchen-bar.glb", 1.02),
-  church_pew: kenney("kenney-bench.glb", 1.0),
 };
 
 export function getModelAsset(type: CanvasObjectType): ModelAsset | undefined {
   return MODEL_REGISTRY[type];
+}
+
+/** Uniform world scale for a vendored GLB (seat-aligned when configured). */
+export function modelRenderScale(asset: ModelAsset): number {
+  const mult = asset.scaleMultiplier ?? 1;
+  if (asset.targetSeatHeightMeters != null && asset.modelSeatSurfaceY != null) {
+    return (asset.targetSeatHeightMeters / Math.max(asset.modelSeatSurfaceY, 1e-4)) * mult;
+  }
+  return mult;
+}
+
+/** Floor-plan X/Z footprint (meters) after seat-aligned scaling. */
+export function modelWorldFootprintXZ(asset: ModelAsset): number {
+  const native = asset.modelFootprintXZ ?? asset.targetWidthMeters ?? 0.5;
+  return native * modelRenderScale(asset);
 }
 
 export function allModelAssets(): ModelAsset[] {

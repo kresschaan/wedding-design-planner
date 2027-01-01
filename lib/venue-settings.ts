@@ -1,6 +1,7 @@
 import type { LayoutJsonDocument } from "@/types/layout";
 import type { VenueSetting } from "@/types/layout";
 import {
+  ballroomSampleCanvasSize,
   bccSampleDocument,
   churchSampleDocument,
   emptyLayoutDocument,
@@ -32,9 +33,9 @@ export const VENUE_PRESET_LABELS: Record<
 };
 
 export const VENUE_DEFAULT_CANVAS: Record<VenueSetting, { width: number; height: number }> = {
-  ballroom: { width: 1520, height: 1120 },
+  ballroom: ballroomSampleCanvasSize(),
   church: { width: 900, height: 1300 },
-  outdoor_garden: { width: 1600, height: 950 },
+  outdoor_garden: { width: 2040, height: 1400 },
 };
 
 export function initialLayoutDocumentForVenue(
@@ -61,7 +62,38 @@ export function parseVenueSetting(raw: unknown): VenueSetting {
   return "ballroom";
 }
 
+/** Pixel bounds for layout page width/height (editor + dashboard). */
+export const CANVAS_PIXEL_BOUNDS = { min: 400, max: 5600 } as const;
+
 export function clampCanvasDimension(n: number, fallback: number): number {
   const x = Number.isFinite(n) ? Math.round(n) : fallback;
-  return Math.min(5600, Math.max(400, x));
+  return Math.min(CANVAS_PIXEL_BOUNDS.max, Math.max(CANVAS_PIXEL_BOUNDS.min, x));
+}
+
+export type CanvasPageSizeValidation =
+  | { ok: true; width: number; height: number }
+  | { ok: false; title: string; description?: string };
+
+/** Strict validation for forms (no silent clamp). Use before create / save. */
+export function validateCanvasPageSize(width: unknown, height: unknown): CanvasPageSizeValidation {
+  const w = typeof width === "number" ? width : Number(width);
+  const h = typeof height === "number" ? height : Number(height);
+  if (!Number.isFinite(w) || !Number.isFinite(h)) {
+    return {
+      ok: false,
+      title: "Invalid page size",
+      description: "Width and height must be numbers in pixels.",
+    };
+  }
+  const wi = Math.round(w);
+  const hi = Math.round(h);
+  const { min, max } = CANVAS_PIXEL_BOUNDS;
+  if (wi < min || wi > max || hi < min || hi > max) {
+    return {
+      ok: false,
+      title: "Page size out of range",
+      description: `Each side must be between ${min} and ${max} pixels.`,
+    };
+  }
+  return { ok: true, width: wi, height: hi };
 }

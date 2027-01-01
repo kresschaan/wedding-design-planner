@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 import { createLayoutAction } from "@/app/dashboard/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,7 +16,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { VENUE_DEFAULT_CANVAS, VENUE_PRESET_LABELS } from "@/lib/venue-settings";
+import { notify } from "@/lib/notify";
+import {
+  CANVAS_PIXEL_BOUNDS,
+  VENUE_DEFAULT_CANVAS,
+  VENUE_PRESET_LABELS,
+  validateCanvasPageSize,
+} from "@/lib/venue-settings";
 import type { VenueSetting } from "@/types/layout";
 import { VENUE_SETTINGS } from "@/types/layout";
 
@@ -39,21 +44,29 @@ export function NewLayoutDialog() {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
+    const size = validateCanvasPageSize(canvasW, canvasH);
+    if (!size.ok) {
+      notify.error(size.title, { description: size.description });
+      return;
+    }
+    setCanvasW(size.width);
+    setCanvasH(size.height);
     const fd = new FormData(form);
     fd.set("venueSetting", venue);
-    fd.set("canvasWidth", String(canvasW));
-    fd.set("canvasHeight", String(canvasH));
+    fd.set("canvasWidth", String(size.width));
+    fd.set("canvasHeight", String(size.height));
     setPending(true);
+    setOpen(false);
     const res = await createLayoutAction(fd);
     setPending(false);
     if ("error" in res) {
-      toast.error("Could not create layout", { description: res.error });
+      setOpen(true);
+      notify.error("Could not create layout", { description: res.error });
       return;
     }
-    toast.success("Layout created");
-    setOpen(false);
     form.reset();
     selectVenue("ballroom");
+    notify.success("Layout created", { id: `layout-created-${res.id}` });
     router.push(`/layouts/${res.id}`);
     router.refresh();
   }
@@ -74,7 +87,7 @@ export function NewLayoutDialog() {
             optionally load a starter template.
           </DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={onSubmit}>
+        <form className="space-y-4" noValidate onSubmit={onSubmit}>
           <div className="space-y-2">
             <Label htmlFor="nl-name">Layout name</Label>
             <Input id="nl-name" name="name" required placeholder="Spring reception — garden tent" />
@@ -139,23 +152,27 @@ export function NewLayoutDialog() {
               <Input
                 id="nl-cw"
                 type="number"
-                min={400}
-                max={5600}
-                step={20}
+                min={CANVAS_PIXEL_BOUNDS.min}
+                max={CANVAS_PIXEL_BOUNDS.max}
+                step={1}
+                inputMode="numeric"
                 required
                 value={canvasW}
                 onChange={(e) => setCanvasW(Number(e.target.value) || canvasW)}
               />
-              <p className="text-[11px] text-muted-foreground">400–5600. Snap in editor if enabled.</p>
+              <p className="text-[11px] text-muted-foreground">
+                {CANVAS_PIXEL_BOUNDS.min}–{CANVAS_PIXEL_BOUNDS.max} px. Snap in editor if enabled.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="nl-ch">Page height (px)</Label>
               <Input
                 id="nl-ch"
                 type="number"
-                min={400}
-                max={5600}
-                step={20}
+                min={CANVAS_PIXEL_BOUNDS.min}
+                max={CANVAS_PIXEL_BOUNDS.max}
+                step={1}
+                inputMode="numeric"
                 required
                 value={canvasH}
                 onChange={(e) => setCanvasH(Number(e.target.value) || canvasH)}
