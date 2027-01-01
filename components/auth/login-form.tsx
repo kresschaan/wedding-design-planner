@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { loginSchema, type LoginInput } from "@/lib/validators/auth";
 import { getEmailAuthConfirmRedirectUrl } from "@/lib/auth-confirm-redirect";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ import { PasswordField } from "@/components/ui/password-field";
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/dashboard";
+  const next = safeRedirectPath(searchParams.get("next"), "/dashboard");
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
 
@@ -49,7 +50,7 @@ export function LoginForm() {
       return;
     }
     toast.success("Signed in");
-    router.replace(next.startsWith("/") ? next : "/dashboard");
+    router.replace(next);
     router.refresh();
   }
 

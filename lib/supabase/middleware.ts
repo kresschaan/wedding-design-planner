@@ -59,13 +59,17 @@ export async function updateSession(request: NextRequest) {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         supabaseResponse = NextResponse.next({
           request,
         });
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, options),
+        );
+        // Stops a CDN from caching a response that carries someone's session cookies.
+        Object.entries(headers).forEach(([name, value]) =>
+          supabaseResponse.headers.set(name, value),
         );
       },
     },
@@ -133,20 +137,24 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
+  /** Carries refreshed session cookies over. Without them the browser keeps a used-up token. */
+  const redirectTo = (target: URL) => {
+    const response = NextResponse.redirect(target);
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  };
+
   const path = request.nextUrl.pathname;
   const isProtected = path.startsWith("/dashboard") || path.startsWith("/layouts");
 
   if (isProtected && !user) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/login";
-    redirectUrl.searchParams.set("next", path);
-    return NextResponse.redirect(redirectUrl);
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", path + request.nextUrl.search);
+    return redirectTo(loginUrl);
   }
 
   if ((path === "/login" || path === "/signup" || path === "/forgot-password") && user) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo(new URL("/dashboard", request.url));
   }
 
   return supabaseResponse;

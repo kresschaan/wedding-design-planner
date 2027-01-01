@@ -1,7 +1,7 @@
 "use server";
 
 import { isPasswordResetRateLimited } from "@/lib/password-reset-rate-limit";
-import { getClientIp } from "@/lib/request-origin";
+import { getClientIp } from "@/lib/client-ip";
 import { forgotPasswordSchema } from "@/lib/validators/auth";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
