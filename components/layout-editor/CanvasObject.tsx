@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock } from "lucide-react";
-import type { CanvasObject as CanvasObjectModel } from "@/types/layout";
+import type { CanvasObject as CanvasObjectModel, VenueSetting } from "@/types/layout";
 import { isTableLikeType } from "@/types/layout";
 import { cn } from "@/lib/utils";
 import type { ResizeEdge } from "@/lib/canvas-resize";
@@ -15,7 +15,7 @@ function humanizeType(type: string): string {
     .join(" ");
 }
 
-/** Readable title + optional subtitle, always below the asset (never over icons). */
+/** Readable title + optional subtitle. Round tables: caption above so it does not sit in the chair ring. */
 function ObjectCaption({ obj }: { obj: CanvasObjectModel }) {
   const title = obj.label?.trim() || humanizeType(obj.type);
   let subtitle: string | undefined;
@@ -25,10 +25,14 @@ function ObjectCaption({ obj }: { obj: CanvasObjectModel }) {
     subtitle = `Seats ${obj.meta.seatCount ?? "—"}`;
   }
   const maxW = Math.max(obj.width, 120);
+  const captionAbove = obj.type === "round_table";
 
   return (
     <div
-      className="pointer-events-none absolute left-1/2 top-full z-10 mt-3 flex max-w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-1.5 px-2 text-center break-words hyphens-auto"
+      className={cn(
+        "pointer-events-none absolute left-1/2 z-10 flex max-w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-1.5 px-2 text-center break-words hyphens-auto",
+        captionAbove ? "bottom-full mb-2" : "top-full mt-3",
+      )}
       style={{ maxWidth: maxW }}
     >
       <span
@@ -58,6 +62,7 @@ function tableChairSlotOverlay(
   table: CanvasObjectModel,
   slotHighlight: number | null,
   chairSlotPreview: ChairSlotPreview | null,
+  venueSetting: VenueSetting,
 ) {
   return (
     <TableChairSlotMarkers
@@ -65,6 +70,7 @@ function tableChairSlotOverlay(
       highlightIndex={slotHighlight}
       chairWidth={chairSlotPreview?.chairWidth}
       chairHeight={chairSlotPreview?.chairHeight}
+      venueSetting={venueSetting}
     />
   );
 }
@@ -76,6 +82,7 @@ interface CanvasObjectProps {
   onResizePointerDown?: (e: React.PointerEvent, id: string, edge: ResizeEdge) => void;
   /** While dragging a chair, highlights the nearest free seat slot on this table (if id matches). */
   chairSlotPreview?: ChairSlotPreview | null;
+  venueSetting?: VenueSetting;
 }
 
 const RESIZE_EDGES: { edge: ResizeEdge; className: string; cursor: string }[] = [
@@ -306,6 +313,7 @@ export function CanvasObjectView({
   onPointerDown,
   onResizePointerDown,
   chairSlotPreview = null,
+  venueSetting = "ballroom",
 }: CanvasObjectProps) {
   const slotHighlight =
     chairSlotPreview && chairSlotPreview.tableId === obj.id ? chairSlotPreview.slotIndex : null;
@@ -398,7 +406,7 @@ export function CanvasObjectView({
         `Round table ${obj.label}`,
         "rounded-full",
         undefined,
-        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview) },
+        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview, venueSetting) },
       );
 
     case "sweetheart_table":
@@ -412,7 +420,7 @@ export function CanvasObjectView({
         `Sweetheart table ${obj.label}`,
         "rounded-2xl rounded-t-[48px]",
         undefined,
-        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview) },
+        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview, venueSetting) },
       );
 
     case "rectangular_table":
@@ -421,7 +429,7 @@ export function CanvasObjectView({
         `Rectangular table ${obj.label}`,
         "rounded-2xl",
         undefined,
-        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview) },
+        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview, venueSetting) },
       );
 
     case "buffet_table":
@@ -448,7 +456,7 @@ export function CanvasObjectView({
         `${humanizeType(obj.type)} ${obj.label}`,
         "rounded-2xl",
         undefined,
-        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview) },
+        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview, venueSetting) },
       );
     }
 
@@ -660,6 +668,20 @@ export function CanvasObjectView({
           </svg>
         </div>,
         `Church pew ${obj.label}`,
+        "rounded-md",
+      );
+
+    case "altar":
+      return wrap(
+        <div className="relative h-full w-full overflow-hidden rounded-md border-2 border-[#7a1f2b]/60 bg-linear-to-b from-stone-50 to-stone-200">
+          <svg viewBox="0 0 120 60" className="h-full w-full" preserveAspectRatio="none" aria-hidden>
+            <rect x="14" y="26" width="92" height="28" rx="2" fill="#f7f3ea" stroke="#7a1f2b" strokeWidth="1.6" />
+            <rect x="46" y="32" width="28" height="22" fill="#b7c3ad" stroke="#7a1f2b" strokeWidth="1" />
+            <line x1="60" y1="6" x2="60" y2="26" stroke="#caa15a" strokeWidth="2.4" />
+            <line x1="52" y1="12" x2="68" y2="12" stroke="#caa15a" strokeWidth="2.4" />
+          </svg>
+        </div>,
+        `Altar ${obj.label}`,
         "rounded-md",
       );
 

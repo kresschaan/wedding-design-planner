@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import { duplicateLayoutAction, deleteLayoutAction } from "@/app/dashboard/actions";
+import { notify } from "@/lib/notify";
 import { VENUE_PRESET_LABELS, parseVenueSetting } from "@/lib/venue-settings";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -26,7 +26,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 export interface DashboardLayout {
@@ -45,35 +44,56 @@ interface LayoutGridProps {
 
 export function LayoutGrid({ layouts }: LayoutGridProps) {
   const router = useRouter();
+  const [items, setItems] = useState(layouts);
+  const [deleteTarget, setDeleteTarget] = useState<DashboardLayout | null>(null);
   const [pendingDup, startDup] = useTransition();
   const [pendingDel, startDel] = useTransition();
+  const deletingRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    setItems(layouts);
+  }, [layouts]);
 
   function duplicate(id: string) {
     startDup(async () => {
       const res = await duplicateLayoutAction(id);
       if ("error" in res) {
-        toast.error("Duplicate failed", { description: res.error });
+        notify.error("Duplicate failed", { description: res.error });
         return;
       }
-      toast.success("Layout duplicated");
+      notify.success("Layout duplicated");
       router.push(`/layouts/${res.id}`);
       router.refresh();
     });
   }
 
-  function remove(id: string) {
+  function confirmDelete() {
+    const target = deleteTarget;
+    if (!target || deletingRef.current.has(target.id)) return;
+
+    deletingRef.current.add(target.id);
+    setDeleteTarget(null);
+
+    const previous = items;
+    setItems((current) => current.filter((layout) => layout.id !== target.id));
+
     startDel(async () => {
-      const res = await deleteLayoutAction(id);
-      if ("error" in res) {
-        toast.error("Delete failed", { description: res.error });
-        return;
+      try {
+        const res = await deleteLayoutAction(target.id);
+        if ("error" in res) {
+          setItems(previous);
+          notify.error("Delete failed", { description: res.error });
+          return;
+        }
+        notify.success("Layout deleted", { id: `layout-deleted-${target.id}` });
+        router.refresh();
+      } finally {
+        deletingRef.current.delete(target.id);
       }
-      toast.success("Layout deleted");
-      router.refresh();
     });
   }
 
-  if (layouts.length === 0) {
+  if (items.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border/80 bg-card/60 p-10 text-center shadow-inner">
         <p className="text-lg font-medium">No layouts yet</p>
@@ -85,81 +105,91 @@ export function LayoutGrid({ layouts }: LayoutGridProps) {
   }
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {layouts.map((layout) => {
-        const updated = new Intl.DateTimeFormat(undefined, {
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(new Date(layout.updated_at));
+    <>
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((layout) => {
+          const updated = new Intl.DateTimeFormat(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }).format(new Date(layout.updated_at));
 
-        return (
-          <li key={layout.id}>
-            <Card className="h-full border-border/80 bg-card/90 shadow-sm backdrop-blur transition hover:border-primary/40">
-              <CardHeader className="space-y-1">
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle className="font-heading text-lg leading-snug">{layout.name}</CardTitle>
-                  <Badge variant="secondary" className="shrink-0 text-[10px] uppercase tracking-wide">
-                    Saved
-                  </Badge>
-                </div>
-                <CardDescription className="flex flex-col gap-1.5 line-clamp-2">
-                  <span>
-                    {layout.venue_name} · {layout.location}
-                  </span>
-                  {layout.venue_setting ? (
-                    <Badge variant="outline" className="w-fit text-[10px] font-normal tracking-wide">
-                      {VENUE_PRESET_LABELS[parseVenueSetting(layout.venue_setting)].title}
+          return (
+            <li key={layout.id}>
+              <Card className="h-full border-border/80 bg-card/90 shadow-sm backdrop-blur transition hover:border-primary/40">
+                <CardHeader className="space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="font-heading text-lg leading-snug">{layout.name}</CardTitle>
+                    <Badge variant="secondary" className="shrink-0 text-[10px] uppercase tracking-wide">
+                      Saved
                     </Badge>
-                  ) : null}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">Last updated {updated}</CardContent>
-              <CardFooter className="flex flex-wrap gap-2">
-                <Link
-                  href={`/layouts/${layout.id}`}
-                  className={cn(buttonVariants({ size: "sm" }), "inline-flex")}
-                >
-                  Open editor
-                </Link>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={pendingDup}
-                  onClick={() => duplicate(layout.id)}
-                >
-                  Duplicate
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger
+                  </div>
+                  <CardDescription className="flex flex-col gap-1.5 line-clamp-2">
+                    <span>
+                      {layout.venue_name} · {layout.location}
+                    </span>
+                    {layout.venue_setting ? (
+                      <Badge variant="outline" className="w-fit text-[10px] font-normal tracking-wide">
+                        {VENUE_PRESET_LABELS[parseVenueSetting(layout.venue_setting)].title}
+                      </Badge>
+                    ) : null}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">Last updated {updated}</CardContent>
+                <CardFooter className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/layouts/${layout.id}`}
+                    className={cn(buttonVariants({ size: "sm" }), "inline-flex")}
+                  >
+                    Open editor
+                  </Link>
+                  <Button
                     type="button"
-                    className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+                    size="sm"
+                    variant="secondary"
+                    disabled={pendingDup}
+                    onClick={() => duplicate(layout.id)}
+                  >
+                    Duplicate
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
                     disabled={pendingDel}
+                    onClick={() => setDeleteTarget(layout)}
                   >
                     Delete
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this layout?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This permanently removes{" "}
-                        <span className="font-medium text-foreground">{layout.name}</span> from your
-                        account.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
-                      <AlertDialogAction type="button" onClick={() => remove(layout.id)}>
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </CardFooter>
-            </Card>
-          </li>
-        );
-      })}
-    </ul>
+                  </Button>
+                </CardFooter>
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this layout?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes{" "}
+              <span className="font-medium text-foreground">{deleteTarget?.name}</span> from your
+              account.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+            <AlertDialogAction type="button" disabled={pendingDel} onClick={confirmDelete}>
+              {pendingDel ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

@@ -1,6 +1,14 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import * as THREE from "three";
 import {
   ContactShadows,
@@ -15,6 +23,11 @@ import type { CanvasObject, VenueSetting } from "@/types/layout";
 import { isTableLikeType } from "@/types/layout";
 import { ballroomPreviewCamera } from "@/lib/layout-3d/ballroom-camera";
 import { computeChairRingPositions } from "@/lib/chair-ring-layout";
+import {
+  chairFacingYawRad,
+  chairLayoutSpanPxForVenue,
+  chairWorldFootprintMetersForVenue,
+} from "@/lib/layout-chair-span";
 import { defaultObjectForType } from "@/lib/sample-layout";
 import { GltfLayoutObject } from "./GltfLayoutObject";
 import { allModelAssets, getModelAsset } from "@/lib/layout-3d/model-registry";
@@ -33,9 +46,75 @@ import {
   objectIsLargeFloorZone,
   parseLayoutColor,
 } from "@/lib/layout-3d/scene-from-layout";
+import { getVenueTheme, type VenueTheme } from "@/lib/layout-3d/venue-theme";
 
 for (const asset of allModelAssets()) {
   useGLTF.preload(asset.url, false, false);
+}
+
+/** Venue look & feel, provided once at the scene root and read by furniture. */
+const VenueThemeContext = createContext<VenueTheme>(getVenueTheme("ballroom"));
+const useVenueTheme = () => useContext(VenueThemeContext);
+
+/** Shared dining proportions — round, banquet, and sweetheart tables + chair seats. */
+const DINING_TOP_Y = 0.74;
+const CHAIR_SEAT_Y = 0.46;
+
+/** Tall arched stained-glass windows along the two side walls (cathedral). */
+function ChurchWindows({ fw, fd, wallH }: { fw: number; fd: number; wallH: number }) {
+  const GLASS = ["#6f9fd0", "#d08fae", "#d6b24f", "#76b08a", "#a87fb0", "#cf7f6a"];
+  const count = Math.max(3, Math.floor(fd / 3.4));
+  const winW = 0.72;
+  const winH = wallH * 0.46;
+  const sillY = wallH * 0.52;
+
+  const cols = useMemo(() => {
+    const arr: { z: number; c: string }[] = [];
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      arr.push({ z: -fd / 2 + t * fd, c: GLASS[i % GLASS.length] });
+    }
+    return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, fd]);
+
+  const sides = [-fw / 2 + 0.02, fw / 2 - 0.02];
+
+  return (
+    <group>
+      {sides.map((x, si) =>
+        cols.map((p, i) => (
+          <group key={`${si}-${i}`} position={[x, sillY, p.z]} rotation={[0, Math.PI / 2, 0]}>
+            <mesh>
+              <planeGeometry args={[winW, winH]} />
+              <meshStandardMaterial
+                color={p.c}
+                emissive={p.c}
+                emissiveIntensity={0.6}
+                side={THREE.DoubleSide}
+                roughness={0.35}
+                transparent
+                opacity={0.92}
+                toneMapped={false}
+              />
+            </mesh>
+            <mesh position={[0, winH / 2, 0]}>
+              <circleGeometry args={[winW / 2, 18, 0, Math.PI]} />
+              <meshStandardMaterial
+                color={p.c}
+                emissive={p.c}
+                emissiveIntensity={0.6}
+                side={THREE.DoubleSide}
+                transparent
+                opacity={0.92}
+                toneMapped={false}
+              />
+            </mesh>
+          </group>
+        )),
+      )}
+    </group>
+  );
 }
 
 function BallroomRoom({
@@ -52,11 +131,13 @@ function BallroomRoom({
   const mpp = LAYOUT_SCENE_METERS_PER_PX;
   const fw = canvasW * mpp;
   const fd = canvasH * mpp;
-  const wallH = venueSetting === "outdoor_garden" ? 2.2 : 2.95;
+  const wallH =
+    venueSetting === "outdoor_garden" ? 2.2 : venueSetting === "church" ? 4.4 : 2.95;
   const wallT = 0.12;
   const { wallHex, floorHex, woodWalls } = useMemo(() => {
     if (venueSetting === "church") {
-      return { wallHex: "#d8d2ca", floorHex: "#c9c2b8", woodWalls: false };
+      // Warm cream plaster + pale stone floor for a cathedral nave.
+      return { wallHex: "#e9e1d2", floorHex: "#cabfa8", woodWalls: false };
     }
     if (venueSetting === "outdoor_garden") {
       return { wallHex: "#dfe8df", floorHex: "#b8c9a8", woodWalls: false };
@@ -159,8 +240,104 @@ function BallroomRoom({
           <mesh position={[fw / 2 + wallT / 2, wallH / 2, 0]} receiveShadow castShadow geometry={sideWallGeo}>
             <meshPhysicalMaterial {...wallMatProps} />
           </mesh>
+          {venueSetting === "church" ? <ChurchWindows fw={fw} fd={fd} wallH={wallH} /> : null}
         </>
       ) : null}
+    </group>
+  );
+}
+
+/** A stylized low-poly tree: tapered trunk + a few flat-shaded foliage blobs. */
+function Tree({ x, z, h, seed }: { x: number; z: number; h: number; seed: number }) {
+  const trunkH = h * 0.42;
+  const foliR = h * 0.34;
+  const leaves = ["#5f8a4e", "#6f9b5a", "#79a866", "#54804a"];
+  const blobs = [
+    { dx: 0, dy: trunkH + foliR * 0.7, r: foliR },
+    { dx: foliR * 0.5, dy: trunkH + foliR * 1.1, r: foliR * 0.72 },
+    { dx: -foliR * 0.55, dy: trunkH + foliR * 1.0, r: foliR * 0.66 },
+    { dx: 0, dy: trunkH + foliR * 1.55, r: foliR * 0.78 },
+  ];
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, trunkH / 2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[h * 0.045, h * 0.07, trunkH, 10]} />
+        <meshStandardMaterial color="#6b4f33" roughness={0.9} metalness={0.02} />
+      </mesh>
+      {blobs.map((b, i) => (
+        <mesh key={i} position={[b.dx, b.dy, b.dx * 0.3]} castShadow>
+          <icosahedronGeometry args={[b.r, 1]} />
+          <meshStandardMaterial color={leaves[(seed + i) % leaves.length]} roughness={0.82} flatShading />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/**
+ * Outdoor garden surroundings: a wide grass lawn, a clipped hedge border, and a
+ * ring of trees framing the scene in place of interior walls.
+ */
+function GardenSurroundings({ fw, fd }: { fw: number; fd: number }) {
+  const margin = 1.7;
+  const hx = fw / 2 + margin;
+  const hz = fd / 2 + margin;
+
+  const trees = useMemo(() => {
+    const out: { x: number; z: number; h: number; seed: number }[] = [];
+    const nX = Math.max(3, Math.round(fw / 3.2));
+    const nZ = Math.max(3, Math.round(fd / 3.2));
+    let s = 0;
+    const jitter = (i: number) => (((i * 73 + 17) % 11) / 11 - 0.5) * 1.1;
+    const ht = (i: number) => 3 + (((i * 53 + 29) % 7) / 7) * 1.8;
+    for (let i = 0; i <= nX; i++) {
+      const x = -fw / 2 + (i / nX) * fw + jitter(i);
+      out.push({ x, z: -hz - Math.abs(jitter(i)) * 0.6, h: ht(s), seed: s++ });
+      out.push({ x, z: hz + Math.abs(jitter(i + 3)) * 0.6, h: ht(s), seed: s++ });
+    }
+    for (let i = 1; i < nZ; i++) {
+      const z = -fd / 2 + (i / nZ) * fd + jitter(i);
+      out.push({ x: -hx - Math.abs(jitter(i + 1)) * 0.6, z, h: ht(s), seed: s++ });
+      out.push({ x: hx + Math.abs(jitter(i + 5)) * 0.6, z, h: ht(s), seed: s++ });
+    }
+    return out;
+  }, [fw, fd, hx, hz]);
+
+  const hedgeH = 0.55;
+  const hedgeT = 0.35;
+  const hedgeMat = (
+    <meshStandardMaterial color="#4f7a44" roughness={0.85} metalness={0.02} flatShading />
+  );
+
+  return (
+    <group>
+      {/* wide grass lawn extending well beyond the working floor */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.012, 0]} receiveShadow>
+        <planeGeometry args={[fw + 26, fd + 26]} />
+        <meshStandardMaterial color="#86a35f" roughness={0.95} metalness={0} />
+      </mesh>
+
+      {/* clipped hedge border just inside the tree ring */}
+      <mesh position={[0, hedgeH / 2, -hz + 0.4]} castShadow receiveShadow>
+        <boxGeometry args={[fw + margin * 2, hedgeH, hedgeT]} />
+        {hedgeMat}
+      </mesh>
+      <mesh position={[0, hedgeH / 2, hz - 0.4]} castShadow receiveShadow>
+        <boxGeometry args={[fw + margin * 2, hedgeH, hedgeT]} />
+        {hedgeMat}
+      </mesh>
+      <mesh position={[-hx + 0.4, hedgeH / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[hedgeT, hedgeH, fd + margin * 2]} />
+        {hedgeMat}
+      </mesh>
+      <mesh position={[hx - 0.4, hedgeH / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[hedgeT, hedgeH, fd + margin * 2]} />
+        {hedgeMat}
+      </mesh>
+
+      {trees.map((t, i) => (
+        <Tree key={i} x={t.x} z={t.z} h={t.h} seed={t.seed} />
+      ))}
     </group>
   );
 }
@@ -593,7 +770,7 @@ function Chair3D({
   color: string;
   selected: boolean;
 }) {
-  const seatY = 0.44;
+  const seatY = CHAIR_SEAT_Y;
   const legH = seatY - 0.04;
   const legInsetX = fx * 0.34;
   const legInsetZ = fz * 0.34;
@@ -667,8 +844,155 @@ function Chair3D({
   );
 }
 
-const LINEN_HEX = "#f3ecdd";
-const TABLETOP_HEX = "#fbf7ee";
+/** Rustic cross-back wooden chair (garden style): timber frame + X back. */
+function CrossbackChair({
+  wx,
+  wz,
+  fx,
+  fz,
+  rotY,
+  selected,
+  wood,
+  seat,
+}: {
+  wx: number;
+  wz: number;
+  fx: number;
+  fz: number;
+  rotY: number;
+  selected: boolean;
+  wood: string;
+  seat: string;
+}) {
+  const seatY = CHAIR_SEAT_Y;
+  const halfX = fx * 0.4;
+  const halfZ = fz * 0.4;
+  const legR = Math.min(0.02, Math.min(fx, fz) * 0.05);
+  const backTop = seatY + 0.48;
+  const braceLo = seatY + 0.04;
+  const braceHi = backTop - 0.05;
+  const braceLen = Math.hypot(2 * halfX, braceHi - braceLo);
+  const braceAng = Math.atan2(braceHi - braceLo, 2 * halfX);
+  const braceY = (braceLo + braceHi) / 2;
+
+  const woodMat = (
+    <meshPhysicalMaterial
+      color={wood}
+      roughness={0.6}
+      metalness={0.05}
+      clearcoat={0.16}
+      clearcoatRoughness={0.5}
+      envMapIntensity={0.6}
+      emissive={selected ? "#6b4c1a" : "#000000"}
+      emissiveIntensity={selected ? 0.22 : 0}
+    />
+  );
+
+  const frontLegs: [number, number, number][] = [
+    [-halfX, seatY / 2, halfZ],
+    [halfX, seatY / 2, halfZ],
+  ];
+
+  return (
+    <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
+      {/* front legs */}
+      {frontLegs.map((p, i) => (
+        <mesh key={`fl-${i}`} position={p} castShadow receiveShadow>
+          <cylinderGeometry args={[legR, legR * 0.85, seatY, 10]} />
+          {woodMat}
+        </mesh>
+      ))}
+      {/* rear legs that continue up into the back posts */}
+      {[-halfX, halfX].map((x, i) => (
+        <mesh key={`rp-${i}`} position={[x, backTop / 2, -halfZ]} castShadow receiveShadow>
+          <cylinderGeometry args={[legR, legR * 0.85, backTop, 10]} />
+          {woodMat}
+        </mesh>
+      ))}
+      {/* seat plank + cushion */}
+      <mesh position={[0, seatY, 0]} castShadow receiveShadow>
+        <boxGeometry args={[fx * 0.86, 0.05, fz * 0.82]} />
+        {woodMat}
+      </mesh>
+      <mesh position={[0, seatY + 0.035, 0]} castShadow receiveShadow>
+        <boxGeometry args={[fx * 0.78, 0.03, fz * 0.74]} />
+        <meshPhysicalMaterial color={seat} roughness={0.7} metalness={0.02} sheen={0.4} envMapIntensity={0.5} />
+      </mesh>
+      {/* X cross brace on the back */}
+      <mesh position={[0, braceY, -halfZ]} rotation={[0, 0, braceAng]} castShadow>
+        <boxGeometry args={[braceLen, 0.035, 0.035]} />
+        {woodMat}
+      </mesh>
+      <mesh position={[0, braceY, -halfZ]} rotation={[0, 0, -braceAng]} castShadow>
+        <boxGeometry args={[braceLen, 0.035, 0.035]} />
+        {woodMat}
+      </mesh>
+      {/* top rail */}
+      <mesh position={[0, backTop - 0.02, -halfZ]} castShadow receiveShadow>
+        <boxGeometry args={[2 * halfX + 0.06, 0.055, 0.05]} />
+        {woodMat}
+      </mesh>
+      {selected ? <SelectionRing radius={Math.max(fx, fz) * 0.6} /> : null}
+    </group>
+  );
+}
+
+/**
+ * Renders a chair in the active venue style: an upholstered GLB banquet chair
+ * (ballroom / church) or a rustic cross-back wooden chair (garden).
+ */
+function ThemedChair({
+  wx,
+  wz,
+  fx,
+  fz,
+  rotY,
+  selected = false,
+}: {
+  wx: number;
+  wz: number;
+  fx: number;
+  fz: number;
+  rotY: number;
+  selected?: boolean;
+}) {
+  const theme = useVenueTheme();
+  if (theme.chairStyle === "crossback") {
+    return (
+      <CrossbackChair
+        wx={wx}
+        wz={wz}
+        fx={fx}
+        fz={fz}
+        // Match the GLB chair's baked-in yaw offset (its loader adds π) so garden
+        // chairs share the same facing convention at every call site.
+        rotY={rotY + Math.PI}
+        selected={selected}
+        wood={theme.chairWoodHex}
+        seat={theme.chairSeatHex}
+      />
+    );
+  }
+  const asset = getModelAsset("chair");
+  const fallback = (
+    <Chair3D wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} color={theme.chairUpholsteryHex} selected={selected} />
+  );
+  return asset ? (
+    <GltfLayoutObject
+      asset={asset}
+      wx={wx}
+      wz={wz}
+      fx={fx}
+      fz={fz}
+      rotY={rotY}
+      selected={selected}
+      fallback={fallback}
+    />
+  ) : (
+    fallback
+  );
+}
+
 const BLOOM_PALETTE = ["#f3c4d2", "#fbe8ee", "#ffffff", "#e7a9bd", "#f6d6b8", "#efc6d6"];
 const LEAF_HEX = "#6f8f5e";
 
@@ -705,9 +1029,10 @@ function ElegantTable({
   withCenterpiece: boolean;
   selected: boolean;
 }) {
+  const theme = useVenueTheme();
   const linen = (
     <meshPhysicalMaterial
-      color={LINEN_HEX}
+      color={theme.linenHex}
       roughness={0.82}
       metalness={0.02}
       sheen={0.5}
@@ -719,39 +1044,85 @@ function ElegantTable({
   );
 
   if (round) {
-    const r = Math.min(fx, fz) / 2;
-    // Banquet tables read wide-and-low: keep height below the diameter so it
-    // never looks like a bucket, even when the 2D footprint is small.
-    const th = Math.min(0.62, Math.max(0.32, r * 1.0));
+    const r = (Math.min(fx, fz) / 2) * 0.94;
+    const topY = DINING_TOP_Y;
+    const legH = topY - 0.02;
+    const legR = 0.026;
+    const legInset = r * 0.78;
+    const legs: [number, number, number][] = [
+      [-legInset, legH / 2, -legInset],
+      [legInset, legH / 2, -legInset],
+      [-legInset, legH / 2, legInset],
+      [legInset, legH / 2, legInset],
+    ];
+
+    if (theme.woodFarmTables) {
+      const woodMat = (
+        <meshPhysicalMaterial
+          color={theme.woodHex}
+          roughness={0.62}
+          metalness={0.05}
+          clearcoat={0.14}
+          clearcoatRoughness={0.5}
+          envMapIntensity={0.55}
+        />
+      );
+      return (
+        <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
+          {legs.map((p, i) => (
+            <mesh key={`leg-${i}`} position={p} castShadow receiveShadow>
+              <cylinderGeometry args={[legR, legR * 0.85, legH, 10]} />
+              {woodMat}
+            </mesh>
+          ))}
+          <mesh position={[0, topY, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[r, r, 0.06, 48]} />
+            {woodMat}
+          </mesh>
+          {withCenterpiece ? (
+            <group position={[0, topY + 0.04, 0]}>
+              <FloralArrangement variant="low" accent={accent} />
+            </group>
+          ) : null}
+          {selected ? <SelectionRing radius={r * 1.08} /> : null}
+        </group>
+      );
+    }
+
+    const apronH = 0.2;
     return (
       <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
-        {/* floor-length linen skirt — straight drop with a soft puddle at the floor */}
-        <mesh position={[0, th / 2, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[r, r * 1.06, th, 56]} />
+        {legs.map((p, i) => (
+          <mesh key={`leg-${i}`} position={p} castShadow receiveShadow>
+            <cylinderGeometry args={[legR, legR * 0.85, legH, 12]} />
+            <meshPhysicalMaterial color="#5a4632" roughness={0.55} metalness={0.18} envMapIntensity={0.5} />
+          </mesh>
+        ))}
+        {/* lap-length linen apron — not a floor-length skirt */}
+        <mesh position={[0, topY - apronH / 2 - 0.02, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[r * 0.98, r * 1.02, apronH, 48]} />
           {linen}
         </mesh>
-        {/* wide flat tabletop with a slight overhang */}
-        <mesh position={[0, th + 0.018, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[r * 1.04, r * 1.04, 0.04, 56]} />
-          <meshPhysicalMaterial color={TABLETOP_HEX} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
+        <mesh position={[0, topY, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[r * 1.03, r * 1.03, 0.04, 48]} />
+          <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
         </mesh>
-        {/* accent border around the tabletop edge */}
-        <mesh position={[0, th + 0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[r * 1.0, 0.012, 10, 56]} />
+        <mesh position={[0, topY + 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[r * 0.98, 0.01, 8, 48]} />
           <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.08} sheen={0.5} envMapIntensity={0.7} />
         </mesh>
         {withCenterpiece ? (
-          <group position={[0, th + 0.04, 0]}>
+          <group position={[0, topY + 0.04, 0]}>
             <FloralArrangement variant="low" accent={accent} />
           </group>
         ) : null}
-        {selected ? <SelectionRing radius={r * 1.1} /> : null}
+        {selected ? <SelectionRing radius={r * 1.08} /> : null}
       </group>
     );
   }
 
-  // Rectangular draped table — keep it lower than it is long
-  const rth = Math.min(0.7, Math.max(0.34, Math.min(fx, fz) * 0.9 + 0.18));
+  // Rectangular draped table — lap-length cloth on legs at dining height.
+  const rth = Math.min(DINING_TOP_Y, Math.max(0.58, Math.min(fx, fz) * 0.55 + 0.22));
   const topR = Math.min(0.03, Math.min(fx, fz) * 0.06);
   return (
     <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
@@ -761,7 +1132,7 @@ function ElegantTable({
       </mesh>
       <mesh position={[0, rth + 0.012, 0]} castShadow receiveShadow>
         <RoundedBoxFitted w={fx} d={fz} radius={topR} />
-        <meshPhysicalMaterial color={TABLETOP_HEX} roughness={0.7} metalness={0.02} envMapIntensity={0.6} />
+        <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.7} metalness={0.02} envMapIntensity={0.6} />
       </mesh>
       {/* table runner down the longer axis */}
       <mesh position={[0, rth + 0.03, 0]}>
@@ -930,13 +1301,11 @@ function SweetheartTable({
   accent: string;
   selected: boolean;
 }) {
+  const theme = useVenueTheme();
   const w = Math.max(fx, 1.45);
   const d = Math.max(fz, 0.58);
-  // A real banquet table: thin top on visible legs with a lap-length cloth, so
-  // it reads as a table (not a floor-to-ceiling counter block). Kept low to
-  // match the short chair model (~0.43 m).
-  const topH = 0.45;
-  const clothH = 0.3;
+  const topH = DINING_TOP_Y;
+  const clothH = 0.28;
   const legH = topH - 0.02;
   const legR = 0.022;
   const legInsetX = w / 2 - 0.1;
@@ -953,7 +1322,7 @@ function SweetheartTable({
 
   const linen = (
     <meshPhysicalMaterial
-      color={LINEN_HEX}
+      color={theme.linenHex}
       roughness={0.82}
       metalness={0.02}
       sheen={0.5}
@@ -964,8 +1333,6 @@ function SweetheartTable({
     />
   );
 
-  const chairAsset = getModelAsset("chair");
-  const chairBase = defaultObjectForType("chair");
   const chairOffset = Math.min(0.42, w * 0.24);
   const chairs = [
     { x: -chairOffset, z: d / 2 + 0.3 },
@@ -998,7 +1365,7 @@ function SweetheartTable({
       </mesh>
       {/* tabletop surface */}
       <mesh position={[0, topH, 0]} castShadow receiveShadow geometry={topGeo}>
-        <meshPhysicalMaterial color={TABLETOP_HEX} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
+        <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
       </mesh>
       {/* runner down the length */}
       <mesh position={[0, topH + 0.03, 0]}>
@@ -1022,26 +1389,172 @@ function SweetheartTable({
         <FloralArrangement variant="low" accent={accent} />
       </group>
       {/* the couple's chairs, behind the table, facing the room */}
-      {chairs.map((c, i) => {
-        const fallback = (
-          <Chair3D wx={c.x} wz={c.z} fx={0.52} fz={0.52} rotY={0} color={chairBase.color} selected={false} />
+      {chairs.map((c, i) => (
+        <ThemedChair key={`c-${i}`} wx={c.x} wz={c.z} fx={0.52} fz={0.52} rotY={0} />
+      ))}
+      {selected ? <SelectionRing radius={Math.max(w, d) / 2} /> : null}
+    </group>
+  );
+}
+
+/**
+ * Low legged banquet table (rectangular / VIP / reserved): a thin top on visible
+ * legs with a lap-length cloth so it reads as a table, not a tall draped counter.
+ * Optional floral centerpieces down its length.
+ */
+function LeggedBanquetTable({
+  wx,
+  wz,
+  fx,
+  fz,
+  rotY,
+  accent,
+  selected,
+  withCenterpiece = true,
+}: {
+  wx: number;
+  wz: number;
+  fx: number;
+  fz: number;
+  rotY: number;
+  accent: string;
+  selected: boolean;
+  withCenterpiece?: boolean;
+}) {
+  const theme = useVenueTheme();
+  const w = Math.max(fx, 1.0);
+  const d = Math.max(fz, 0.68);
+  const topH = DINING_TOP_Y;
+  const clothH = 0.28;
+  const legH = topH - 0.02;
+  const legR = 0.022;
+  const legInsetX = w / 2 - 0.1;
+  const legInsetZ = d / 2 - 0.09;
+
+  const clothGeo = useMemo(() => new RoundedBoxGeometry(w, clothH, d, 2, 0.03), [w, d]);
+  const topGeo = useMemo(() => new RoundedBoxGeometry(w + 0.06, 0.045, d + 0.06, 2, 0.025), [w, d]);
+  const woodTopGeo = useMemo(() => new RoundedBoxGeometry(w, 0.06, d, 2, 0.02), [w, d]);
+  useEffect(() => {
+    return () => {
+      clothGeo.dispose();
+      topGeo.dispose();
+      woodTopGeo.dispose();
+    };
+  }, [clothGeo, topGeo, woodTopGeo]);
+
+  const linen = (
+    <meshPhysicalMaterial
+      color={theme.linenHex}
+      roughness={0.82}
+      metalness={0.02}
+      sheen={0.5}
+      sheenColor="#ffffff"
+      sheenRoughness={0.6}
+      clearcoat={0.04}
+      envMapIntensity={0.6}
+    />
+  );
+
+  const legs: [number, number, number][] = [
+    [-legInsetX, legH / 2, -legInsetZ],
+    [legInsetX, legH / 2, -legInsetZ],
+    [-legInsetX, legH / 2, legInsetZ],
+    [legInsetX, legH / 2, legInsetZ],
+  ];
+
+  const longLen = Math.max(w, d);
+  const cpN = longLen > 2.2 ? 3 : longLen > 1.3 ? 2 : 1;
+  const along = w >= d;
+  const cpSpan = longLen * 0.6;
+
+  const centerpieces = withCenterpiece
+    ? Array.from({ length: cpN }).map((_, i) => {
+        const t = cpN === 1 ? 0 : (i / (cpN - 1) - 0.5) * cpSpan;
+        return (
+          <group key={`cp-${i}`} position={[along ? t : 0, topH + 0.02, along ? 0 : t]}>
+            <FloralArrangement variant="low" accent={accent} />
+          </group>
         );
-        return chairAsset ? (
-          <GltfLayoutObject
-            key={`c-${i}`}
-            asset={chairAsset}
-            wx={c.x}
-            wz={c.z}
-            fx={0.52}
-            fz={0.52}
-            rotY={0}
-            selected={false}
-            fallback={fallback}
-          />
-        ) : (
-          <group key={`c-${i}`}>{fallback}</group>
-        );
-      })}
+      })
+    : null;
+
+  // Garden / rustic: an exposed natural-wood farm table with trestle legs and a
+  // greenery runner instead of a draped linen cloth.
+  if (theme.woodFarmTables) {
+    const woodMat = (
+      <meshPhysicalMaterial
+        color={theme.woodHex}
+        roughness={0.62}
+        metalness={0.05}
+        clearcoat={0.14}
+        clearcoatRoughness={0.5}
+        envMapIntensity={0.55}
+      />
+    );
+    const trestleX = w / 2 - 0.18;
+    return (
+      <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
+        {/* two trestle leg frames */}
+        {[-trestleX, trestleX].map((x, i) => (
+          <group key={`tr-${i}`} position={[x, 0, 0]}>
+            <mesh position={[0, legH / 2, -legInsetZ]} castShadow receiveShadow>
+              <boxGeometry args={[0.06, legH, 0.06]} />
+              {woodMat}
+            </mesh>
+            <mesh position={[0, legH / 2, legInsetZ]} castShadow receiveShadow>
+              <boxGeometry args={[0.06, legH, 0.06]} />
+              {woodMat}
+            </mesh>
+            {/* foot + top crossbars of the trestle */}
+            <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.06, 0.06, d * 0.92]} />
+              {woodMat}
+            </mesh>
+            <mesh position={[0, legH - 0.03, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.06, 0.06, d * 0.82]} />
+              {woodMat}
+            </mesh>
+          </group>
+        ))}
+        {/* lengthwise stretcher between the trestles */}
+        <mesh position={[0, legH * 0.42, 0]} castShadow receiveShadow>
+          <boxGeometry args={along ? [w * 0.7, 0.05, 0.05] : [0.05, 0.05, d * 0.7]} />
+          {woodMat}
+        </mesh>
+        {/* thick plank top */}
+        <mesh position={[0, topH, 0]} castShadow receiveShadow geometry={woodTopGeo}>
+          {woodMat}
+        </mesh>
+        {/* greenery runner */}
+        <mesh position={[0, topH + 0.04, 0]}>
+          <boxGeometry args={along ? [w * 0.9, 0.018, d * 0.26] : [w * 0.26, 0.018, d * 0.9]} />
+          <meshPhysicalMaterial color={LEAF_HEX} roughness={0.7} metalness={0.02} sheen={0.4} envMapIntensity={0.5} />
+        </mesh>
+        {centerpieces}
+        {selected ? <SelectionRing radius={Math.max(w, d) / 2} /> : null}
+      </group>
+    );
+  }
+
+  return (
+    <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
+      {legs.map((p, i) => (
+        <mesh key={`leg-${i}`} position={p} castShadow receiveShadow>
+          <cylinderGeometry args={[legR, legR * 0.85, legH, 12]} />
+          <meshPhysicalMaterial color="#5a4632" roughness={0.55} metalness={0.18} envMapIntensity={0.5} />
+        </mesh>
+      ))}
+      <mesh position={[0, topH - clothH / 2, 0]} castShadow receiveShadow geometry={clothGeo}>
+        {linen}
+      </mesh>
+      <mesh position={[0, topH, 0]} castShadow receiveShadow geometry={topGeo}>
+        <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
+      </mesh>
+      <mesh position={[0, topH + 0.03, 0]}>
+        <boxGeometry args={along ? [w * 0.92, 0.012, d * 0.34] : [w * 0.34, 0.012, d * 0.92]} />
+        <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.06} sheen={0.55} envMapIntensity={0.75} />
+      </mesh>
+      {centerpieces}
       {selected ? <SelectionRing radius={Math.max(w, d) / 2} /> : null}
     </group>
   );
@@ -1373,6 +1886,297 @@ function PhotoBooth({
   );
 }
 
+/** Solid wooden church pew: seat plank, tilted backrest, and side standards. */
+function ChurchPew({
+  wx,
+  wz,
+  fx,
+  fz,
+  rotY,
+  wood,
+  selected,
+}: {
+  wx: number;
+  wz: number;
+  fx: number;
+  fz: number;
+  rotY: number;
+  wood: string;
+  selected: boolean;
+}) {
+  const w = Math.max(fx, 0.9);
+  const d = Math.max(fz, 0.42);
+  const seatY = 0.46;
+  const backH = 0.46;
+  const sideInset = w / 2 - 0.06;
+
+  const woodMat = (
+    <meshPhysicalMaterial
+      color={wood}
+      roughness={0.5}
+      metalness={0.05}
+      clearcoat={0.24}
+      clearcoatRoughness={0.42}
+      envMapIntensity={0.65}
+      emissive={selected ? "#6b4c1a" : "#000000"}
+      emissiveIntensity={selected ? 0.2 : 0}
+    />
+  );
+
+  return (
+    <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
+      {/* solid end standards (front opening toward +Z) */}
+      {[-sideInset, sideInset].map((x, i) => (
+        <mesh key={`s-${i}`} position={[x, (seatY + backH) / 2, -d * 0.04]} castShadow receiveShadow>
+          <boxGeometry args={[0.08, seatY + backH, d * 0.92]} />
+          {woodMat}
+        </mesh>
+      ))}
+      {/* low plinth that grounds the bench along its length */}
+      <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w * 0.96, 0.1, d * 0.5]} />
+        {woodMat}
+      </mesh>
+      {/* seat plank */}
+      <mesh position={[0, seatY, 0.04]} castShadow receiveShadow>
+        <boxGeometry args={[w, 0.07, d * 0.62]} />
+        {woodMat}
+      </mesh>
+      {/* solid backrest, slightly reclined */}
+      <mesh position={[0, seatY + backH / 2, -d / 2 + 0.06]} rotation={[-0.1, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w, backH, 0.05]} />
+        {woodMat}
+      </mesh>
+      {/* rounded capping rail */}
+      <mesh position={[0, seatY + backH, -d / 2 + 0.03]} castShadow receiveShadow>
+        <boxGeometry args={[w, 0.07, 0.09]} />
+        {woodMat}
+      </mesh>
+      {selected ? <SelectionRing radius={Math.max(w, d) / 2} /> : null}
+    </group>
+  );
+}
+
+/**
+ * Sanctuary altar: a low predella step, a draped white altar table with a
+ * coloured frontal, a stone mensa, and a standing cross flanked by candles and
+ * flowers — the focal point of the church/cathedral scene.
+ */
+function Altar({
+  wx,
+  wz,
+  fx,
+  fz,
+  rotY,
+  accent,
+  selected,
+}: {
+  wx: number;
+  wz: number;
+  fx: number;
+  fz: number;
+  rotY: number;
+  accent: string;
+  selected: boolean;
+}) {
+  const theme = useVenueTheme();
+  // The altar's own colour is usually a pale linen; if it's too light to read
+  // against the white drape, fall back to a richer liturgical accent.
+  const frontal = useMemo(() => {
+    const c = new THREE.Color(accent);
+    const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+    return lum > 0.78 ? theme.accentHex : accent;
+  }, [accent, theme.accentHex]);
+  const w = Math.max(fx, 1.3);
+  const d = Math.max(fz, 0.6);
+  const mensaH = 0.94;
+  const stepH = 0.12;
+  const bodyTop = mensaH - 0.05;
+
+  const stepGeo = useMemo(() => new RoundedBoxGeometry(w + 0.7, stepH, d + 0.7, 2, 0.03), [w, d]);
+  const bodyGeo = useMemo(
+    () => new RoundedBoxGeometry(w * 0.74, bodyTop - stepH, d * 0.74, 2, 0.03),
+    [w, d, bodyTop],
+  );
+  const mensaGeo = useMemo(() => new RoundedBoxGeometry(w * 0.84, 0.06, d * 0.84, 2, 0.02), [w, d]);
+  useEffect(() => {
+    return () => {
+      stepGeo.dispose();
+      bodyGeo.dispose();
+      mensaGeo.dispose();
+    };
+  }, [stepGeo, bodyGeo, mensaGeo]);
+
+  const linen = (
+    <meshPhysicalMaterial
+      color="#f7f3ea"
+      roughness={0.82}
+      metalness={0.02}
+      sheen={0.55}
+      sheenColor="#ffffff"
+      sheenRoughness={0.55}
+      clearcoat={0.05}
+      envMapIntensity={0.6}
+    />
+  );
+  const gold = (
+    <meshPhysicalMaterial color="#caa15a" roughness={0.34} metalness={0.7} clearcoat={0.3} envMapIntensity={1.2} />
+  );
+
+  const bodyD = d * 0.74;
+  const candleX = w * 0.3;
+
+  return (
+    <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
+      {/* predella step */}
+      <mesh position={[0, stepH / 2, 0]} castShadow receiveShadow geometry={stepGeo}>
+        <meshPhysicalMaterial color="#7a1f2b" roughness={0.85} metalness={0.02} sheen={0.3} envMapIntensity={0.4} />
+      </mesh>
+      {/* draped altar body */}
+      <mesh position={[0, (stepH + bodyTop) / 2, 0]} castShadow receiveShadow geometry={bodyGeo}>
+        {linen}
+      </mesh>
+      {/* coloured frontal (antependium) on the congregation side (+Z) */}
+      <mesh position={[0, (stepH + bodyTop) / 2, bodyD / 2 + 0.012]}>
+        <boxGeometry args={[w * 0.6, (bodyTop - stepH) * 0.74, 0.02]} />
+        <meshPhysicalMaterial color={frontal} roughness={0.55} metalness={0.08} sheen={0.5} sheenColor="#ffffff" envMapIntensity={0.7} />
+      </mesh>
+      {/* gold trim band across the frontal */}
+      <mesh position={[0, bodyTop - 0.12, bodyD / 2 + 0.02]}>
+        <boxGeometry args={[w * 0.6, 0.03, 0.015]} />
+        {gold}
+      </mesh>
+      {/* stone mensa (table top) */}
+      <mesh position={[0, bodyTop + 0.03, 0]} castShadow receiveShadow geometry={mensaGeo}>
+        <meshPhysicalMaterial color="#efe9dd" roughness={0.6} metalness={0.03} clearcoat={0.1} envMapIntensity={0.7} />
+      </mesh>
+      {/* standing cross at the rear of the mensa */}
+      <group position={[0, mensaH + 0.06, -d * 0.22]}>
+        <mesh position={[0, 0.24, 0]} castShadow>
+          <boxGeometry args={[0.05, 0.5, 0.05]} />
+          {gold}
+        </mesh>
+        <mesh position={[0, 0.34, 0]} castShadow>
+          <boxGeometry args={[0.26, 0.05, 0.05]} />
+          {gold}
+        </mesh>
+      </group>
+      {/* flanking candlesticks with lit flames */}
+      {[-candleX, candleX].map((x, i) => (
+        <group key={`cd-${i}`} position={[x, mensaH + 0.06, -d * 0.08]}>
+          <mesh position={[0, 0.02, 0]} castShadow>
+            <cylinderGeometry args={[0.04, 0.05, 0.04, 12]} />
+            {gold}
+          </mesh>
+          <mesh position={[0, 0.15, 0]} castShadow>
+            <cylinderGeometry args={[0.022, 0.024, 0.24, 12]} />
+            <meshPhysicalMaterial color="#f4ead2" roughness={0.6} metalness={0.02} envMapIntensity={0.5} />
+          </mesh>
+          <mesh position={[0, 0.31, 0]}>
+            <sphereGeometry args={[0.02, 10, 10]} />
+            <meshStandardMaterial color="#fff3d6" emissive="#ffcf86" emissiveIntensity={3} toneMapped={false} />
+          </mesh>
+          <pointLight position={[0, 0.33, 0]} intensity={1.2} distance={2.2} decay={2} color="#ffe2b0" />
+        </group>
+      ))}
+      {/* altar flowers toward the front corners */}
+      {[-w * 0.32, w * 0.32].map((x, i) => (
+        <group key={`fl-${i}`} position={[x, bodyTop + 0.06, d * 0.12]}>
+          <FloralArrangement variant="low" accent={frontal} />
+        </group>
+      ))}
+      {selected ? <SelectionRing radius={Math.max(w, d) / 2 + 0.3} /> : null}
+    </group>
+  );
+}
+
+/** Open-sided sailcloth reception tent: corner poles + peaked fabric canopy.
+ * Fabric is a true 4-face pyramid from the pole heads (avoids the scaled cone “floating roof”
+ * gap where the cone base diamond did not meet rectangular pole corners). */
+function TentCanopy({
+  wx,
+  wz,
+  fx,
+  fz,
+  rotY,
+  selected,
+}: {
+  wx: number;
+  wz: number;
+  fx: number;
+  fz: number;
+  rotY: number;
+  selected: boolean;
+}) {
+  const h = 2.7;
+  const eaveH = h * 0.6;
+  const px = (fx / 2) * 0.96;
+  const pz = (fz / 2) * 0.96;
+
+  const pyramidGeo = useMemo(() => {
+    const positions = new Float32Array([
+      -px,
+      eaveH,
+      -pz,
+      px,
+      eaveH,
+      -pz,
+      px,
+      eaveH,
+      pz,
+      -px,
+      eaveH,
+      pz,
+      0,
+      h,
+      0,
+    ]);
+    const index = new Uint16Array([
+      0, 1, 4,
+      1, 2, 4,
+      2, 3, 4,
+      3, 0, 4,
+    ]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    geo.computeVertexNormals();
+    return geo;
+  }, [eaveH, h, px, pz]);
+
+  useEffect(() => () => pyramidGeo.dispose(), [pyramidGeo]);
+
+  const poles: [number, number, number][] = [
+    [-px, eaveH / 2, -pz],
+    [px, eaveH / 2, -pz],
+    [-px, eaveH / 2, pz],
+    [px, eaveH / 2, pz],
+  ];
+  return (
+    <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
+      {poles.map((p, i) => (
+        <mesh key={`p-${i}`} position={p} castShadow>
+          <cylinderGeometry args={[0.04, 0.05, eaveH, 12]} />
+          <meshPhysicalMaterial color="#cdbfa6" roughness={0.5} metalness={0.22} envMapIntensity={0.6} />
+        </mesh>
+      ))}
+      <mesh castShadow receiveShadow geometry={pyramidGeo}>
+        <meshPhysicalMaterial
+          color="#f6f0e4"
+          side={THREE.DoubleSide}
+          roughness={0.82}
+          metalness={0.02}
+          sheen={0.5}
+          sheenColor="#ffffff"
+          sheenRoughness={0.6}
+          envMapIntensity={0.5}
+        />
+      </mesh>
+      {selected ? <SelectionRing radius={Math.max(fx, fz) / 2} /> : null}
+    </group>
+  );
+}
+
 const ROUND_TABLE_TYPES = new Set<CanvasObject["type"]>([
   "round_table",
   "gift_table",
@@ -1386,6 +2190,8 @@ function LayoutObject3D({
   canvasH,
   selected,
   floorOverlay = false,
+  objects,
+  venueSetting,
 }: {
   o: CanvasObject;
   canvasW: number;
@@ -1393,7 +2199,11 @@ function LayoutObject3D({
   selected: boolean;
   /** Large reserved / dance / aisle zones — thin decal so tables & chairs stay visible. */
   floorOverlay?: boolean;
+  /** Full layout — used to orient ring chairs toward their table in 3D. */
+  objects?: CanvasObject[];
+  venueSetting: VenueSetting;
 }) {
+  const theme = useVenueTheme();
   const [wx, wz] = useMemo(() => layoutObjectCenterXZ(o, canvasW, canvasH), [o, canvasW, canvasH]);
   const { fx, fz } = useMemo(() => objectFloorFootprint(o), [o]);
   const h = meshHeightForType(o.type);
@@ -1462,7 +2272,7 @@ function LayoutObject3D({
     );
   }
 
-  if (ROUND_TABLE_TYPES.has(o.type) || RECT_TABLE_TYPES.has(o.type)) {
+  if (ROUND_TABLE_TYPES.has(o.type)) {
     return (
       <ElegantTable
         wx={wx}
@@ -1472,9 +2282,26 @@ function LayoutObject3D({
         h={h}
         rotY={rotY}
         accent={color}
-        round={ROUND_TABLE_TYPES.has(o.type)}
-        withCenterpiece={o.type === "round_table" || o.type === "rectangular_table"}
+        round
+        withCenterpiece={o.type === "round_table"}
         selected={selected}
+      />
+    );
+  }
+
+  if (RECT_TABLE_TYPES.has(o.type)) {
+    // Rectangular / buffet tables use the low legged design so they read as
+    // tables, not counters. Buffet tables stay clear of florals (food service).
+    return (
+      <LeggedBanquetTable
+        wx={wx}
+        wz={wz}
+        fx={fx}
+        fz={fz}
+        rotY={rotY}
+        accent={color}
+        selected={selected}
+        withCenterpiece={o.type === "rectangular_table"}
       />
     );
   }
@@ -1525,29 +2352,50 @@ function LayoutObject3D({
   }
 
   // Reserved / VIP area (when small enough to be furniture, not a floor zone):
-  // present it as an elegant draped VIP table rather than a plain block.
+  // present it as a low legged banquet table (matching the head table) rather
+  // than a tall draped block / counter.
   if (o.type === "reserved_area") {
-    const round = Math.abs(fx - fz) < Math.max(fx, fz) * 0.3;
     return (
-      <ElegantTable
-        wx={wx}
-        wz={wz}
-        fx={fx}
-        fz={fz}
-        h={h}
-        rotY={rotY}
-        accent={color}
-        round={round}
-        withCenterpiece
-        selected={selected}
-      />
+      <LeggedBanquetTable wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} accent={color} selected={selected} />
     );
   }
 
-  let primitive: ReactNode;
   if (o.type === "chair") {
-    primitive = <Chair3D wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} color={color} selected={selected} />;
-  } else if (o.type === "aisle") {
+    const spanPx = chairLayoutSpanPxForVenue(venueSetting);
+    const layoutChair =
+      o.meta.chairRingForTableId != null
+        ? { ...o, width: Math.max(o.width, spanPx), height: Math.max(o.height, spanPx) }
+        : o;
+    const [cwx, cwz] =
+      layoutChair === o ? [wx, wz] : layoutObjectCenterXZ(layoutChair, canvasW, canvasH);
+    const { fx: cfx, fz: cfz } = chairWorldFootprintMetersForVenue(venueSetting);
+    let chairRotY = rotY;
+    const ringTableId = o.meta.chairRingForTableId;
+    if (ringTableId && objects) {
+      const table = objects.find((t) => t.id === ringTableId);
+      if (table) chairRotY = chairFacingYawRad(layoutChair, table, canvasW, canvasH);
+    }
+    return (
+      <ThemedChair wx={cwx} wz={cwz} fx={cfx} fz={cfz} rotY={chairRotY} selected={selected} />
+    );
+  }
+
+  if (o.type === "church_pew") {
+    return (
+      <ChurchPew wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} wood={theme.woodHex} selected={selected} />
+    );
+  }
+
+  if (o.type === "altar") {
+    return <Altar wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} accent={color} selected={selected} />;
+  }
+
+  if (o.type === "outdoor_tent") {
+    return <TentCanopy wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} selected={selected} />;
+  }
+
+  let primitive: ReactNode;
+  if (o.type === "aisle") {
     primitive = (
       <mesh position={[wx, h / 2, wz]} rotation={[0, rotY, 0]} receiveShadow geometry={roundedGeo}>
         <meshPhysicalMaterial
@@ -1602,20 +2450,17 @@ function AutoTableChairs({
   table,
   canvasW,
   canvasH,
+  venueSetting,
 }: {
   table: CanvasObject;
   canvasW: number;
   canvasH: number;
+  venueSetting: VenueSetting;
 }) {
   const seat = table.meta.seatCount ?? 0;
   const chairBase = useMemo(() => defaultObjectForType("chair"), []);
-  const asset = getModelAsset("chair");
-  // Footprint used for both ring spacing and (fallback) sizing, matched to the
-  // real-world chair width so 3D chairs don't overlap around the table.
-  const chairWorldW = asset?.targetWidthMeters ?? 0.5;
-  const chairPx = Math.max(chairBase.width, Math.round(chairWorldW / LAYOUT_SCENE_METERS_PER_PX));
-  const fx = chairWorldW;
-  const fz = chairWorldW;
+  const { fx, fz } = chairWorldFootprintMetersForVenue(venueSetting);
+  const chairPx = chairLayoutSpanPxForVenue(venueSetting, LAYOUT_SCENE_METERS_PER_PX);
 
   const chairs = useMemo(() => {
     if (seat <= 0) return [];
@@ -1625,39 +2470,19 @@ function AutoTableChairs({
       chairPx,
       chairPx,
     );
-    const [tcx, tcz] = layoutObjectCenterXZ(table, canvasW, canvasH);
     return positions.map((p, i) => {
       const chairObj = { ...chairBase, id: "", x: p.x, y: p.y, width: chairPx, height: chairPx } as CanvasObject;
       const [cx, cz] = layoutObjectCenterXZ(chairObj, canvasW, canvasH);
-      // Face the seat toward the table center (model front + yawOffset point
-      // away by default, so add PI to turn the chair inward).
-      const yaw = Math.atan2(tcx - cx, tcz - cz) + Math.PI;
+      const yaw = chairFacingYawRad(chairObj, table, canvasW, canvasH);
       return { id: `${table.id}-ac-${i}`, cx, cz, yaw };
     });
-  }, [seat, table, chairBase, chairPx, canvasW, canvasH]);
+  }, [seat, table, chairBase, chairPx, canvasW, canvasH, venueSetting]);
 
   return (
     <>
-      {chairs.map((c) => {
-        const fallback = (
-          <Chair3D wx={c.cx} wz={c.cz} fx={fx} fz={fz} rotY={c.yaw} color={chairBase.color} selected={false} />
-        );
-        return asset ? (
-          <GltfLayoutObject
-            key={c.id}
-            asset={asset}
-            wx={c.cx}
-            wz={c.cz}
-            fx={fx}
-            fz={fz}
-            rotY={c.yaw}
-            selected={false}
-            fallback={fallback}
-          />
-        ) : (
-          <group key={c.id}>{fallback}</group>
-        );
-      })}
+      {chairs.map((c) => (
+        <ThemedChair key={c.id} wx={c.cx} wz={c.cz} fx={fx} fz={fz} rotY={c.yaw} />
+      ))}
     </>
   );
 }
@@ -1698,8 +2523,8 @@ export function Ballroom3DScene({
   const halfDiag = Math.hypot(fw / 2, fd / 2);
   const roomSpan = Math.max(canvasWidth, canvasHeight) * mpp;
   const orbit = useMemo(
-    () => ballroomPreviewCamera(canvasWidth, canvasHeight, cameraPreset),
-    [canvasWidth, canvasHeight, cameraPreset],
+    () => ballroomPreviewCamera(canvasWidth, canvasHeight, cameraPreset, venueSetting),
+    [canvasWidth, canvasHeight, cameraPreset, venueSetting],
   );
 
   const { floorZones, furniture } = useMemo(() => {
@@ -1728,11 +2553,20 @@ export function Ballroom3DScene({
   }, [objects, autoChairs]);
 
   const personZ = fd * 0.34;
+  const theme = useMemo(() => getVenueTheme(venueSetting), [venueSetting]);
 
+  const outdoors = venueSetting === "outdoor_garden";
   return (
-    <>
-      <color attach="background" args={["#e8dfd6"]} />
-      <fog attach="fog" args={["#d4c9bf", Math.max(4, halfDiag * 1.45), Math.max(18, halfDiag * 5.2)]} />
+    <VenueThemeContext.Provider value={theme}>
+      <color attach="background" args={[outdoors ? "#c2dbe8" : "#e8dfd6"]} />
+      <fog
+        attach="fog"
+        args={[
+          outdoors ? "#cfe1ea" : "#d4c9bf",
+          Math.max(4, halfDiag * (outdoors ? 2.6 : 1.45)),
+          Math.max(18, halfDiag * (outdoors ? 8 : 5.2)),
+        ]}
+      />
 
       <hemisphereLight intensity={0.62} color="#fff8ef" groundColor="#5c4d3f" />
       <directionalLight
@@ -1750,7 +2584,10 @@ export function Ballroom3DScene({
       />
 
       {venueSetting === "outdoor_garden" ? (
-        <Sky sunPosition={[50, 32, 40]} turbidity={6} mieCoefficient={0.005} />
+        <>
+          <Sky sunPosition={[50, 32, 40]} turbidity={6} mieCoefficient={0.005} />
+          <GardenSurroundings fw={fw} fd={fd} />
+        </>
       ) : null}
 
       {navMode === "orbit" ? (
@@ -1777,6 +2614,7 @@ export function Ballroom3DScene({
           canvasH={canvasHeight}
           selected={sel.has(o.id)}
           floorOverlay
+          venueSetting={venueSetting}
         />
       )) : null}
 
@@ -1789,6 +2627,8 @@ export function Ballroom3DScene({
               canvasW={canvasWidth}
               canvasH={canvasHeight}
               selected={sel.has(o.id)}
+              objects={objects}
+              venueSetting={venueSetting}
             />
           ))}
         </group>
@@ -1797,7 +2637,13 @@ export function Ballroom3DScene({
       {autoChairTables.length > 0 ? (
         <group name="auto-table-chairs">
           {autoChairTables.map((t) => (
-            <AutoTableChairs key={t.id} table={t} canvasW={canvasWidth} canvasH={canvasHeight} />
+            <AutoTableChairs
+              key={t.id}
+              table={t}
+              canvasW={canvasWidth}
+              canvasH={canvasHeight}
+              venueSetting={venueSetting}
+            />
           ))}
         </group>
       ) : null}
@@ -1832,13 +2678,14 @@ export function Ballroom3DScene({
             target={orbit.target}
             enablePan
             screenSpacePanning={false}
-            panSpeed={0.9}
+            rotateSpeed={0.4}
+            panSpeed={0.7}
             enableDamping
             dampingFactor={0.08}
           />
           <OrbitKeyboardMove controlsRef={orbitControlsRef} halfX={fw / 2} halfZ={fd / 2} />
         </>
       )}
-    </>
+    </VenueThemeContext.Provider>
   );
 }

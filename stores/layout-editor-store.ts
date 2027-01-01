@@ -20,6 +20,7 @@ import { parseVenueSetting } from "@/lib/venue-settings";
 import { reconcileCanvasWithObjects } from "@/lib/canvas-auto-expand";
 import { parseLayoutClipboard, serializeLayoutClipboard } from "@/lib/layout-clipboard";
 import { computeChairRingPositions } from "@/lib/chair-ring-layout";
+import { chairFacingYawRad, chairRingSpanPxForVenue } from "@/lib/layout-chair-span";
 
 const GRID = 20;
 const MAX_UNDO = 50;
@@ -546,8 +547,8 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
     const n = Math.min(24, Math.max(1, Math.round(count)));
     get().pushUndoSnapshot();
     const chairBase = defaultObjectForType("chair");
-    const positions = computeChairRingPositions(table, n, chairBase.width, chairBase.height);
-    const { snapToGrid } = get();
+    const spanPx = chairRingSpanPxForVenue(get().venueSetting);
+    const positions = computeChairRingPositions(table, n, spanPx, spanPx);
     const groupId = crypto.randomUUID();
 
     const withoutOldRing = s.document.objects.filter(
@@ -563,22 +564,41 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
       return { ...o, meta };
     });
 
-    const newChairs: CanvasObject[] = positions.map((p) => ({
-      id: crypto.randomUUID(),
-      type: "chair" as const,
-      x: snap(p.x, snapToGrid),
-      y: snap(p.y, snapToGrid),
-      width: chairBase.width,
-      height: chairBase.height,
-      rotation: 0,
-      label: chairBase.label,
-      color: table.color || chairBase.color,
-      meta: {
-        ...chairBase.meta,
-        groupId,
-        chairRingForTableId: tableId,
-      },
-    }));
+    const { canvasWidth, canvasHeight } = s;
+    const newChairs: CanvasObject[] = positions.map((p) => {
+      const x = Math.round(p.x);
+      const y = Math.round(p.y);
+      const draft: CanvasObject = {
+        id: "",
+        type: "chair",
+        x,
+        y,
+        width: spanPx,
+        height: spanPx,
+        rotation: 0,
+        label: chairBase.label,
+        color: table.color || chairBase.color,
+        meta: {},
+      };
+      const facingDeg =
+        (chairFacingYawRad(draft, table, canvasWidth, canvasHeight) * 180) / Math.PI;
+      return {
+        id: crypto.randomUUID(),
+        type: "chair" as const,
+        x,
+        y,
+        width: spanPx,
+        height: spanPx,
+        rotation: Math.round(facingDeg),
+        label: chairBase.label,
+        color: table.color || chairBase.color,
+        meta: {
+          ...chairBase.meta,
+          groupId,
+          chairRingForTableId: tableId,
+        },
+      };
+    });
 
     const chairIds = newChairs.map((c) => c.id);
     set({

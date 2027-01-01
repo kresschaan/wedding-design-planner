@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
-import { toast } from "sonner";
+import { notify } from "@/lib/notify";
 import { ArrowLeft, Box, LayoutGrid, Minus, Plus, Save, Sparkles } from "lucide-react";
 import { useLayoutEditorStore } from "@/stores/layout-editor-store";
 import { createClient } from "@/lib/supabase/client";
@@ -17,6 +17,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -25,7 +26,13 @@ import {
   LAYOUT_AUTO_SAVE_INTERVAL_MINUTES,
   LAYOUT_AUTO_SAVE_INTERVAL_MS,
 } from "@/lib/layout-auto-save";
-import { VENUE_PRESET_LABELS, parseVenueSetting } from "@/lib/venue-settings";
+import {
+  CANVAS_PIXEL_BOUNDS,
+  VENUE_DEFAULT_CANVAS,
+  VENUE_PRESET_LABELS,
+  initialLayoutDocumentForVenue,
+  parseVenueSetting,
+} from "@/lib/venue-settings";
 import { VENUE_SETTINGS } from "@/types/layout";
 
 export function TopToolbar() {
@@ -50,6 +57,19 @@ export function TopToolbar() {
   const persistVenueSettingToDb = useLayoutEditorStore((s) => s.persistVenueSettingToDb);
   const editorDisplayMode = useLayoutEditorStore((s) => s.editorDisplayMode);
   const setEditorDisplayMode = useLayoutEditorStore((s) => s.setEditorDisplayMode);
+  const loadDocument = useLayoutEditorStore((s) => s.loadDocument);
+
+  const replaceWithTemplate = useCallback(() => {
+    const label = VENUE_PRESET_LABELS[venueSetting].title;
+    const ok = window.confirm(
+      `Replace everything on this canvas with the ${label} sample template? Your current items will be cleared (you can undo with ⌘/Ctrl+Z).`,
+    );
+    if (!ok) return;
+    const canvas = VENUE_DEFAULT_CANVAS[venueSetting];
+    setCanvasSize(canvas.width, canvas.height);
+    loadDocument(initialLayoutDocumentForVenue(venueSetting, true));
+    notify.success(`Loaded the ${label} sample template`);
+  }, [loadDocument, setCanvasSize, venueSetting]);
 
   const markSaved = useLayoutEditorStore((s) => s.markSaved);
   const setSaving = useLayoutEditorStore((s) => s.setSaving);
@@ -87,15 +107,15 @@ export function TopToolbar() {
       setSaving(false);
       if (error) {
         setError(error.message);
-        toast.error("Could not save layout", { description: error.message });
+        notify.error("Could not save layout", { description: error.message });
         return false;
       }
       if (data?.updated_at) {
         markSaved(data.updated_at);
         if (source === "manual") {
-          toast.success("Layout saved");
+          notify.success("Layout saved");
         } else {
-          toast.success("Layout auto-saved", { duration: 2500 });
+          notify.success("Layout auto-saved", { duration: 2500 });
         }
         router.refresh();
         return true;
@@ -242,7 +262,7 @@ export function TopToolbar() {
             "hidden items-center gap-1.5 sm:flex",
             editorDisplayMode !== "floor_plan" && "pointer-events-none opacity-45",
           )}
-          title="Canvas page size in pixels (400–5600). Same as Canvas → Dimensions."
+          title={`Canvas page size in pixels (${CANVAS_PIXEL_BOUNDS.min}–${CANVAS_PIXEL_BOUNDS.max}). Same as Canvas → Dimensions.`}
         >
           <span className="text-xs font-medium text-muted-foreground">Page</span>
           <label className="sr-only" htmlFor="toolbar-canvas-w">
@@ -251,9 +271,10 @@ export function TopToolbar() {
           <Input
             id="toolbar-canvas-w"
             type="number"
-            min={400}
-            max={5600}
-            step={20}
+            min={CANVAS_PIXEL_BOUNDS.min}
+            max={CANVAS_PIXEL_BOUNDS.max}
+            step={1}
+            inputMode="numeric"
             className="h-8 w-[4.25rem] px-2 text-xs tabular-nums"
             value={canvasWidth}
             disabled={editorDisplayMode !== "floor_plan"}
@@ -268,9 +289,10 @@ export function TopToolbar() {
           <Input
             id="toolbar-canvas-h"
             type="number"
-            min={400}
-            max={5600}
-            step={20}
+            min={CANVAS_PIXEL_BOUNDS.min}
+            max={CANVAS_PIXEL_BOUNDS.max}
+            step={1}
+            inputMode="numeric"
             className="h-8 w-[4.25rem] px-2 text-xs tabular-nums"
             value={canvasHeight}
             disabled={editorDisplayMode !== "floor_plan"}
@@ -303,6 +325,17 @@ export function TopToolbar() {
               </DropdownMenuCheckboxItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Template</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => replaceWithTemplate()}>
+                Replace with {VENUE_PRESET_LABELS[venueSetting].title} sample
+              </DropdownMenuItem>
+              <p className="px-2 pb-1 text-xs text-muted-foreground">
+                Loads the latest starter layout for this venue (altar, pews, tables…). Clears the
+                current canvas; undo with ⌘/Ctrl+Z.
+              </p>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
             <p className="px-2 pb-1 text-xs text-muted-foreground">
               Drag on empty canvas to draw a selection box (Shift adds). Multi-select: ⌘/Ctrl+click.
               Keys (when not in a field): ⌘Z undo, ⇧⌘Z redo, ⌘C copy, ⌘V paste, Delete removes
@@ -312,12 +345,16 @@ export function TopToolbar() {
             <div className="space-y-2 px-2 py-1.5">
               <p className="text-xs text-muted-foreground">
                 Dimensions (px). The page grows automatically when items approach an edge; max{" "}
-                5600.
+                {CANVAS_PIXEL_BOUNDS.max}.
               </p>
               <div className="flex gap-2">
                 <Input
                   type="number"
                   aria-label="Canvas width"
+                  min={CANVAS_PIXEL_BOUNDS.min}
+                  max={CANVAS_PIXEL_BOUNDS.max}
+                  step={1}
+                  inputMode="numeric"
                   value={canvasWidth}
                   onChange={(e) =>
                     setCanvasSize(Number(e.target.value) || canvasWidth, canvasHeight)
@@ -326,6 +363,10 @@ export function TopToolbar() {
                 <Input
                   type="number"
                   aria-label="Canvas height"
+                  min={CANVAS_PIXEL_BOUNDS.min}
+                  max={CANVAS_PIXEL_BOUNDS.max}
+                  step={1}
+                  inputMode="numeric"
                   value={canvasHeight}
                   onChange={(e) =>
                     setCanvasSize(canvasWidth, Number(e.target.value) || canvasHeight)

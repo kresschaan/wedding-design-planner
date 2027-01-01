@@ -14,6 +14,13 @@ import {
 import { aabbIntersects, getObjectBoundingBox } from "@/lib/canvas-object-bounds";
 import { expandDragIdsForGroups } from "@/lib/layout-groups";
 import { findChairSlotSnapPosition, findChairSlotSnapPreview } from "@/lib/table-chair-slots";
+import { chairRingSpanPxForVenue } from "@/lib/layout-chair-span";
+import { notify } from "@/lib/notify";
+import {
+  expandTableSpacingUpdatesWithRingChairs,
+  resolveTableSpacingAfterDrag,
+} from "@/lib/table-spacing";
+import { isTableLikeType } from "@/types/layout";
 
 const LAYOUT_GRID = 20;
 const RESIZE_MIN = 16;
@@ -89,6 +96,7 @@ export function CanvasWorkspace() {
   const canvasHeight = useLayoutEditorStore((s) => s.canvasHeight);
   const showGrid = useLayoutEditorStore((s) => s.showGrid);
   const zoom = useLayoutEditorStore((s) => s.zoom);
+  const venueSetting = useLayoutEditorStore((s) => s.venueSetting);
 
   const selectedSet = new Set(selectedIds);
 
@@ -320,6 +328,7 @@ export function CanvasWorkspace() {
             dragged,
             cur.document.objects,
             new Set(drag.ids),
+            cur.venueSetting,
           );
           setChairSlotPreview(
             p
@@ -344,7 +353,7 @@ export function CanvasWorkspace() {
   const endDrag = useCallback(() => {
     const drag = dragRef.current;
     if (drag) {
-      const st = useLayoutEditorStore.getState();
+      let st = useLayoutEditorStore.getState();
       if (drag.ids.length === 1) {
         const chair = st.document.objects.find((o) => o.id === drag.ids[0]);
         if (chair?.type === "chair" && !chair.meta.locked) {
@@ -352,6 +361,7 @@ export function CanvasWorkspace() {
             chair,
             st.document.objects,
             new Set(drag.ids),
+            st.venueSetting,
           );
           if (snapPos) {
             st.updateObject(chair.id, {
@@ -361,7 +371,31 @@ export function CanvasWorkspace() {
           }
         }
       }
-      st.endPointerGesture();
+      st = useLayoutEditorStore.getState();
+      const draggedTableLike = drag.ids.some((id) => {
+        const o = st.document.objects.find((x) => x.id === id);
+        return Boolean(o && isTableLikeType(o.type) && !o.meta.locked);
+      });
+      if (draggedTableLike) {
+        const chairSpanPx = chairRingSpanPxForVenue(st.venueSetting);
+        const before = st.document.objects;
+        let updates = resolveTableSpacingAfterDrag(before, drag.ids, chairSpanPx);
+        if (updates.length > 0) {
+          updates = expandTableSpacingUpdatesWithRingChairs(before, updates);
+          let movedPx = 0;
+          for (const u of updates) {
+            const prev = before.find((o) => o.id === u.id);
+            if (prev) movedPx += Math.hypot(u.x - prev.x, u.y - prev.y);
+          }
+          st.setManyObjectPositions(updates);
+          if (movedPx > 4) {
+            notify.info("Table spacing", {
+              description: "Nudged tables to keep about an inch of walk space between chair rings.",
+            });
+          }
+        }
+      }
+      useLayoutEditorStore.getState().endPointerGesture();
     }
     dragRef.current = null;
     setChairSlotPreview(null);
@@ -483,6 +517,7 @@ export function CanvasWorkspace() {
                 obj={o}
                 selected={selectedSet.has(o.id)}
                 chairSlotPreview={chairSlotPreview}
+                venueSetting={venueSetting}
                 onPointerDown={onPointerDownObject}
                 onResizePointerDown={onResizePointerDown}
               />

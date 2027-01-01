@@ -215,6 +215,17 @@ export function PaletteMiniThumb({ type }: { type: CanvasObjectType }) {
           <div className="h-2 w-8 rounded-sm border border-[#422006]/50 bg-amber-200/80" />
         </div>
       );
+    case "altar":
+      return (
+        <div className={cn(frame, "rounded-md bg-linear-to-b from-stone-50 to-stone-300")} aria-hidden>
+          <svg viewBox="0 0 32 28" className="size-8">
+            <rect x="6" y="15" width="20" height="10" rx="1.5" fill="#f7f3ea" stroke="#7a1f2b" strokeWidth="1.4" />
+            <rect x="13" y="18" width="6" height="7" fill="#b7c3ad" stroke="#7a1f2b" strokeWidth="0.9" />
+            <line x1="16" y1="4" x2="16" y2="15" stroke="#caa15a" strokeWidth="1.8" />
+            <line x1="12" y1="8" x2="20" y2="8" stroke="#caa15a" strokeWidth="1.8" />
+          </svg>
+        </div>
+      );
     case "outdoor_tent":
       return (
         <div className={cn(frame, "rounded-xl bg-[repeating-linear-gradient(118deg,#fffbeb_0px,#fffbeb_6px,#fde68a_6px,#fde68a_12px)]")} aria-hidden>

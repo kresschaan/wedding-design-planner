@@ -1,9 +1,11 @@
 import type { CanvasObject } from "@/types/layout";
 import { isTableLikeType } from "@/types/layout";
 import { computeChairRingPositions } from "@/lib/chair-ring-layout";
+import { chairRingSpanPxForVenue } from "@/lib/layout-chair-span";
+import type { VenueSetting } from "@/types/layout";
 
 /** Max distance (canvas px) from a slot center to snap a chair on drop. */
-export const CHAIR_TABLE_SNAP_RADIUS = 56;
+export const CHAIR_TABLE_SNAP_RADIUS = 88;
 /** Treat a slot as taken if another chair’s center is within this distance of the slot center. */
 export const CHAIR_SLOT_OCCUPY_RADIUS = 22;
 
@@ -20,10 +22,13 @@ export function getChairSlotTopLefts(
   table: CanvasObject,
   chairWidth: number,
   chairHeight: number,
+  chairSpanPx: number = chairRingSpanPxForVenue("ballroom"),
 ): { x: number; y: number }[] {
   const n = getConfiguredChairSlotCount(table);
   if (n <= 0) return [];
-  return computeChairRingPositions(table, n, chairWidth, chairHeight);
+  const cw = Math.max(chairWidth, chairSpanPx);
+  const ch = Math.max(chairHeight, chairSpanPx);
+  return computeChairRingPositions(table, n, cw, ch);
 }
 
 function hypot(dx: number, dy: number) {
@@ -54,6 +59,7 @@ export function findChairSlotSnapPreview(
   chair: CanvasObject,
   objects: CanvasObject[],
   dragIds: Set<string>,
+  venue: VenueSetting = "ballroom",
 ): { tableId: string; slotIndex: number } | null {
   if (chair.type !== "chair") return null;
   const cw = chair.width;
@@ -62,14 +68,17 @@ export function findChairSlotSnapPreview(
   const ccy = chair.y + ch / 2;
 
   const tables = objects.filter((o) => isTableLikeType(o.type));
+  const span = chairRingSpanPxForVenue(venue);
   let best: { tableId: string; slotIndex: number; d: number } | null = null;
 
   for (const table of tables) {
-    const slots = getChairSlotTopLefts(table, cw, ch);
+    const slots = getChairSlotTopLefts(table, cw, ch, span);
+    const uw = Math.max(cw, span);
+    const uh = Math.max(ch, span);
     for (let slotIndex = 0; slotIndex < slots.length; slotIndex++) {
       const pos = slots[slotIndex]!;
-      const scx = pos.x + cw / 2;
-      const scy = pos.y + ch / 2;
+      const scx = pos.x + uw / 2;
+      const scy = pos.y + uh / 2;
       const d = hypot(ccx - scx, ccy - scy);
       if (d >= CHAIR_TABLE_SNAP_RADIUS) continue;
       if (!isChairSlotUnoccupied(objects, dragIds, pos.x, pos.y, cw, ch)) continue;
@@ -86,16 +95,22 @@ export function findChairSlotSnapPosition(
   chair: CanvasObject,
   objects: CanvasObject[],
   dragIds: Set<string>,
+  venue: VenueSetting = "ballroom",
 ): { x: number; y: number } | null {
-  const preview = findChairSlotSnapPreview(chair, objects, dragIds);
+  const preview = findChairSlotSnapPreview(chair, objects, dragIds, venue);
   if (!preview) return null;
   const table = objects.find((o) => o.id === preview.tableId);
   if (!table) return null;
-  const slots = getChairSlotTopLefts(table, chair.width, chair.height);
+  const span = chairRingSpanPxForVenue(venue);
+  const uw = Math.max(chair.width, span);
+  const uh = Math.max(chair.height, span);
+  const slots = getChairSlotTopLefts(table, chair.width, chair.height, span);
   const pos = slots[preview.slotIndex];
   if (!pos) return null;
-  if (!isChairSlotUnoccupied(objects, dragIds, pos.x, pos.y, chair.width, chair.height)) {
+  const x = pos.x + (uw - chair.width) / 2;
+  const y = pos.y + (uh - chair.height) / 2;
+  if (!isChairSlotUnoccupied(objects, dragIds, x, y, chair.width, chair.height)) {
     return null;
   }
-  return { x: pos.x, y: pos.y };
+  return { x, y };
 }

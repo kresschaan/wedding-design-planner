@@ -1,7 +1,10 @@
 import type { CanvasObject, CanvasObjectType } from "@/types/layout";
 
-/** Canvas pixels → meters on the ballroom floor (≈15 m span at 2000 px). */
-export const LAYOUT_SCENE_METERS_PER_PX = 0.0075;
+/**
+ * Canvas pixels → meters on the floor. Slightly generous vs strict 1:1 so the same
+ * layout reads as a roomier, more realistic venue in 3D (tables/chairs scale up a bit).
+ */
+export const LAYOUT_SCENE_METERS_PER_PX = 0.008;
 
 /** World XZ (Y-up) for object center; origin at canvas center on the floor. */
 export function layoutObjectCenterXZ(
@@ -52,6 +55,8 @@ export function meshHeightForType(type: CanvasObjectType): number {
     case "chair":
     case "church_pew":
       return 0.92;
+    case "altar":
+      return 1.0;
     case "stage":
       return 0.55;
     case "dance_floor":

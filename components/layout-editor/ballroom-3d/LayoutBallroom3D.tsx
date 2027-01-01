@@ -22,17 +22,34 @@ const LayoutBallroom3DCanvas = dynamic(
   },
 );
 
+const VENUE_3D_HEADER: Record<string, { title: string; blurb: string }> = {
+  ballroom: {
+    title: "Ballroom 3D",
+    blurb: "Warm archviz lighting, wood-slat walls, antler chandeliers",
+  },
+  church: {
+    title: "Cathedral 3D",
+    blurb: "Cream stone nave, stained-glass windows, altar & pews",
+  },
+  outdoor_garden: {
+    title: "Garden 3D",
+    blurb: "Open-air lawn under the sky, framed by trees & hedges",
+  },
+};
+
 export function LayoutBallroom3D() {
   const setEditorDisplayMode = useLayoutEditorStore((s) => s.setEditorDisplayMode);
+  const venueSetting = useLayoutEditorStore((s) => s.venueSetting);
   const attributions = requiredAttributions();
+  const header = VENUE_3D_HEADER[venueSetting] ?? VENUE_3D_HEADER.ballroom;
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[#f6f2ea] shadow-inner">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-card/50 px-3 py-2.5 backdrop-blur-sm">
         <div>
-          <p className="text-sm font-semibold text-foreground">Ballroom 3D</p>
+          <p className="text-sm font-semibold text-foreground">{header.title}</p>
           <p className="text-xs text-muted-foreground">
-            Warm archviz-style lighting, procedural wood and plaster, soft shadows · drag to orbit · scroll to zoom
+            {header.blurb} · drag to orbit · scroll to zoom
           </p>
         </div>
         <Button type="button" size="sm" variant="secondary" onClick={() => setEditorDisplayMode("floor_plan")}>
