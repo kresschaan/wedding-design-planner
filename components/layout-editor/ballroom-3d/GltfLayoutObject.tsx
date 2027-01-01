@@ -1,33 +1,30 @@
 "use client";
 
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import { Suspense, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
+import { SceneErrorBoundary } from "./SceneErrorBoundary";
 import type { ModelAsset } from "@/lib/layout-3d/model-registry";
 
-class ModelErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { fallback: ReactNode; children: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
+const tintedMaterials = new WeakMap<THREE.Material, Map<string, THREE.Material>>();
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
+/**
+ * One tinted copy per source material and color. Every chair used to get its own copy that was
+ * never disposed, which added up each time the 3D view was opened.
+ */
+function tintedMaterial(source: THREE.Material, tint: string): THREE.Material {
+  const byTint = tintedMaterials.get(source) ?? new Map<string, THREE.Material>();
+  tintedMaterials.set(source, byTint);
+  const existing = byTint.get(tint);
+  if (existing) return existing;
 
-  componentDidCatch(error: unknown) {
-    if (process.env.NODE_ENV !== "production") {
-      console.warn("[ballroom-3d] GLB failed to load, using primitive fallback:", error);
-    }
+  const material = source.clone();
+  if (material instanceof THREE.MeshStandardMaterial) {
+    material.color.set(tint);
+    material.map = null;
   }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
+  byTint.set(tint, material);
+  return material;
 }
 
 function GltfModel({
@@ -52,24 +49,19 @@ function GltfModel({
 
   const cloned = useMemo(() => {
     const root = scene.clone(true);
-    if (asset.tintColor) {
-      const tint = asset.tintColor;
-      root.traverse((node) => {
-        const mesh = node as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const recolor = (m: THREE.Material) => {
-          const mm = m.clone() as THREE.MeshStandardMaterial;
-          if (mm.color) mm.color.set(tint);
-          if ("map" in mm) mm.map = null;
-          return mm;
-        };
-        mesh.material = Array.isArray(mesh.material)
-          ? mesh.material.map(recolor)
-          : recolor(mesh.material);
-      });
-    }
+    const { tintColor } = asset;
+    root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+      if (!tintColor) return;
+      const material: THREE.Material | THREE.Material[] = node.material;
+      node.material = Array.isArray(material)
+        ? material.map((m) => tintedMaterial(m, tintColor))
+        : tintedMaterial(material, tintColor);
+    });
     return root;
-  }, [scene, asset.tintColor]);
+  }, [scene, asset]);
 
   const { scale, offset } = useMemo(() => {
     const box = new THREE.Box3().setFromObject(cloned);
@@ -112,15 +104,6 @@ function GltfModel({
     asset.modelSeatSurfaceY,
   ]);
 
-  useEffect(() => {
-    cloned.traverse((node) => {
-      if ((node as THREE.Mesh).isMesh) {
-        node.castShadow = true;
-        node.receiveShadow = true;
-      }
-    });
-  }, [cloned]);
-
   const yaw = rotY + (asset.yawOffset ?? 0);
 
   return (
@@ -160,10 +143,10 @@ export function GltfLayoutObject({
   fallback: ReactNode;
 }) {
   return (
-    <ModelErrorBoundary fallback={fallback}>
+    <SceneErrorBoundary fallback={fallback}>
       <Suspense fallback={fallback}>
         <GltfModel asset={asset} wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} selected={selected} />
       </Suspense>
-    </ModelErrorBoundary>
+    </SceneErrorBoundary>
   );
 }
