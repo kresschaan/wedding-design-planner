@@ -15,25 +15,26 @@ import {
   defaultObjectForType,
   emptyLayoutDocument,
 } from "@/lib/sample-layout";
-import { parseLayoutJson } from "@/lib/layout-json";
-import { parseVenueSetting } from "@/lib/venue-settings";
+import { MAX_LAYOUT_OBJECTS, type LayoutSnapshot } from "@/lib/layout-json";
+import { clampCanvasDimension } from "@/lib/canvas-size";
 import { reconcileCanvasWithObjects } from "@/lib/canvas-auto-expand";
 import { parseLayoutClipboard, serializeLayoutClipboard } from "@/lib/layout-clipboard";
-import { computeChairRingPositions } from "@/lib/chair-ring-layout";
-import { chairFacingYawRad, chairRingSpanPxForVenue } from "@/lib/layout-chair-span";
+import { copyObjects } from "@/lib/layout-object-copy";
+import { buildChairRing } from "@/lib/chair-ring-objects";
+import { expandDragIdsForGroups } from "@/lib/layout-groups";
+import type { LayoutDraft } from "@/lib/layout-draft";
 
-const GRID = 20;
-const MAX_UNDO = 50;
+export const LAYOUT_GRID = 20;
+export const MAX_UNDO = 50;
+/** Edits to the same field closer together than this become one undo step. */
+const UNDO_COALESCE_MS = 1000;
 
-function snap(value: number, enabled: boolean): number {
+export function snapToLayoutGrid(value: number, enabled: boolean): number {
   if (!enabled) return Math.round(value);
-  return Math.round(value / GRID) * GRID;
+  return Math.round(value / LAYOUT_GRID) * LAYOUT_GRID;
 }
 
-function cloneDoc(doc: LayoutJsonDocument): LayoutJsonDocument {
-  return structuredClone(doc);
-}
-
+/** Documents are never mutated in place, so a frame can hold a reference instead of a copy. */
 export type UndoFrame = {
   document: LayoutJsonDocument;
   canvasWidth: number;
@@ -41,12 +42,42 @@ export type UndoFrame = {
   selectedIds: string[];
 };
 
-/** During drag/resize we push one snapshot at gesture start; skip pushes while > 0. */
-let pointerGestureDepth = 0;
+/**
+ * State before the current drag or resize. It reaches the undo stack on the first real change,
+ * so a plain click never creates an undo step or clears redo.
+ */
+let gesture: { start: UndoFrame | null } | null = null;
+let lastUndoEdit: { key: string; at: number } | null = null;
+
+function frameOf(s: LayoutEditorState): UndoFrame {
+  return {
+    document: s.document,
+    canvasWidth: s.canvasWidth,
+    canvasHeight: s.canvasHeight,
+    selectedIds: s.selectedIds,
+  };
+}
 
 function filterSelectionToExisting(selectedIds: string[], objects: CanvasObject[]): string[] {
   const ids = new Set(objects.map((o) => o.id));
   return selectedIds.filter((id) => ids.has(id));
+}
+
+export function snapshotOf(s: LayoutEditorState): LayoutSnapshot {
+  return {
+    name: s.name,
+    venueName: s.venueName,
+    location: s.location,
+    venueSetting: s.venueSetting,
+    canvasWidth: s.canvasWidth,
+    canvasHeight: s.canvasHeight,
+    document: s.document,
+  };
+}
+
+/** Reference equality on the document is enough because every edit creates a new one. */
+export function isSameSnapshot(a: LayoutSnapshot, b: LayoutSnapshot): boolean {
+  return (Object.keys(a) as (keyof LayoutSnapshot)[]).every((key) => a[key] === b[key]);
 }
 
 /** 2D editor vs. Three.js ballroom walk-through preview. */
@@ -61,8 +92,6 @@ export interface LayoutEditorState {
   venueName: string;
   location: string;
   venueSetting: VenueSetting;
-  /** When false, API updates omit `venue_setting` until the DB migration is applied. */
-  persistVenueSettingToDb: boolean;
   canvasWidth: number;
   canvasHeight: number;
   document: LayoutJsonDocument;
@@ -83,10 +112,18 @@ export interface LayoutEditorState {
   dirty: boolean;
   isSaving: boolean;
   lastError: string | null;
+  /** `updated_at` of the version this session is based on. */
   lastSavedAt: string | null;
+  /** Stored items that failed validation. Autosave waits for a manual save while this is > 0. */
+  droppedCount: number;
+  /** The stored version changed elsewhere. The next manual save overwrites it. */
+  saveConflict: boolean;
+  /** Unsaved work from an earlier session, waiting for the user to restore or discard it. */
+  recoverableDraft: LayoutDraft | null;
 
-  hydrateFromRow: (row: LayoutRow) => void;
-  resetEmpty: (id: string) => void;
+  hydrateFromRow: (row: LayoutRow, droppedCount?: number) => void;
+  /** Bring back unsaved work, for example a local draft. Undoable. */
+  restoreSnapshot: (snapshot: LayoutSnapshot) => void;
   setMeta: (
     patch: Partial<{
       name: string;
@@ -108,11 +145,14 @@ export interface LayoutEditorState {
   clearSelection: () => void;
   beginPointerGesture: () => void;
   endPointerGesture: () => void;
-  pushUndoSnapshot: () => void;
+  /** Record the current state for undo. Calls sharing a key in quick succession collapse. */
+  pushUndoSnapshot: (coalesceKey?: string) => void;
   undo: () => void;
   redo: () => void;
   copySelection: () => void;
   pasteClipboard: () => Promise<void>;
+  /** Append objects as one undo step and select them. */
+  addObjects: (additions: CanvasObject[]) => void;
   addObjectFromType: (type: CanvasObjectType, at?: { x: number; y: number }) => void;
   updateObject: (id: string, patch: Partial<CanvasObject>) => void;
   deleteObjects: (ids: string[]) => void;
@@ -129,12 +169,12 @@ export interface LayoutEditorState {
     options?: { includeTableInGroup?: boolean },
   ) => void;
   setSelectionLocked: (locked: boolean) => void;
-  setObjectPosition: (id: string, x: number, y: number) => void;
+  /** Move objects to exact positions. Callers decide on snapping so groups keep their shape. */
   setManyObjectPositions: (updates: { id: string; x: number; y: number }[]) => void;
+  /** Move the selection and its groups, skipping locked items. Used by the arrow keys. */
+  nudgeSelection: (dx: number, dy: number) => void;
   reconcileCanvas: () => void;
   setZoom: (z: number) => void;
-  toggleGrid: () => void;
-  toggleSnap: () => void;
   setEditorDisplayMode: (mode: EditorDisplayMode) => void;
   setBallroomCameraPreset: (preset: BallroomCameraPreset) => void;
   setBallroomShowWalls: (show: boolean) => void;
@@ -143,15 +183,12 @@ export interface LayoutEditorState {
   setBallroomNavMode: (mode: BallroomNavMode) => void;
   setBallroomShowPerson: (show: boolean) => void;
   setBallroomAutoChairs: (show: boolean) => void;
-  markSaved: (updatedAt: string) => void;
-  markDirty: () => void;
+  /** Clears `dirty` only if nothing changed since `saved` was captured. */
+  markSaved: (updatedAt: string, saved: LayoutSnapshot) => void;
   setSaving: (v: boolean) => void;
   setError: (msg: string | null) => void;
-  loadDocument: (doc: LayoutJsonDocument) => void;
-}
-
-function clampCanvasDimension(n: number): number {
-  return Math.min(5600, Math.max(400, Math.round(n)));
+  /** Replace the whole canvas (and optionally its size) as one undo step. */
+  loadDocument: (doc: LayoutJsonDocument, canvas?: { width: number; height: number }) => void;
 }
 
 export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
@@ -160,7 +197,6 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
   venueName: "Garden estate venue",
   location: "Philippines",
   venueSetting: "ballroom",
-  persistVenueSettingToDb: true,
   canvasWidth: DEFAULT_CANVAS_WIDTH,
   canvasHeight: DEFAULT_CANVAS_HEIGHT,
   document: emptyLayoutDocument(),
@@ -182,80 +218,63 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
   isSaving: false,
   lastError: null,
   lastSavedAt: null,
+  droppedCount: 0,
+  saveConflict: false,
+  recoverableDraft: null,
 
-  hydrateFromRow: (row) => {
-    const doc = parseLayoutJson(row.layout_json);
+  hydrateFromRow: (row, droppedCount = 0) => {
+    gesture = null;
+    lastUndoEdit = null;
+    // Growing the page to fit its content is derived state, so opening a layout is not an edit.
+    const fitted = reconcileCanvasWithObjects(
+      row.canvas_width,
+      row.canvas_height,
+      row.layout_json.objects,
+      get().snapToGrid,
+    );
     set({
       layoutId: row.id,
       name: row.name,
       venueName: row.venue_name,
       location: row.location,
-      venueSetting: parseVenueSetting(row.venue_setting),
-      canvasWidth: row.canvas_width,
-      canvasHeight: row.canvas_height,
-      document: doc,
+      venueSetting: row.venue_setting,
+      canvasWidth: fitted?.canvasWidth ?? row.canvas_width,
+      canvasHeight: fitted?.canvasHeight ?? row.canvas_height,
+      document: fitted ? { version: 1, objects: fitted.objects } : row.layout_json,
       selectedIds: [],
       undoStack: [],
       redoStack: [],
       dirty: false,
+      isSaving: false,
       lastSavedAt: row.updated_at,
       lastError: null,
+      droppedCount,
+      saveConflict: false,
+      recoverableDraft: null,
       editorDisplayMode: "floor_plan",
-    });
-    queueMicrotask(() => {
-      get().reconcileCanvas();
     });
   },
 
-  resetEmpty: (id) => {
-    set((s) => ({
-      layoutId: id,
-      name: "Untitled layout",
-      venueName: "Garden estate venue",
-      location: "Philippines",
-      venueSetting: "ballroom",
-      persistVenueSettingToDb: s.persistVenueSettingToDb,
-      canvasWidth: DEFAULT_CANVAS_WIDTH,
-      canvasHeight: DEFAULT_CANVAS_HEIGHT,
-      document: emptyLayoutDocument(),
-      selectedIds: [],
-      undoStack: [],
-      redoStack: [],
-      dirty: true,
-      lastSavedAt: null,
-      lastError: null,
-      editorDisplayMode: "floor_plan",
-    }));
+  restoreSnapshot: (snapshot) => {
+    get().pushUndoSnapshot();
+    set({ ...snapshot, selectedIds: [], dirty: true });
+    get().reconcileCanvas();
   },
 
   setMeta: (patch) => {
-    set((s) => ({
-      ...s,
-      ...patch,
-      dirty: true,
-    }));
+    set({ ...patch, dirty: true });
   },
 
   setCanvasSize: (w, h) => {
-    if (pointerGestureDepth === 0) get().pushUndoSnapshot();
-    set({
-      canvasWidth: clampCanvasDimension(w),
-      canvasHeight: clampCanvasDimension(h),
-      dirty: true,
-    });
+    const s = get();
+    const canvasWidth = clampCanvasDimension(w, s.canvasWidth);
+    const canvasHeight = clampCanvasDimension(h, s.canvasHeight);
+    if (canvasWidth === s.canvasWidth && canvasHeight === s.canvasHeight) return;
+    s.pushUndoSnapshot("canvas-size");
+    set({ canvasWidth, canvasHeight, dirty: true });
   },
 
-  setSelectedIds: (ids) => {
-    const seen = new Set<string>();
-    const deduped: string[] = [];
-    for (const id of ids) {
-      if (!seen.has(id)) {
-        seen.add(id);
-        deduped.push(id);
-      }
-    }
-    set({ selectedIds: deduped });
-  },
+  setSelectedIds: (ids) => set({ selectedIds: [...new Set(ids)] }),
 
   toggleSelect: (id) => {
     set((s) => {
@@ -283,69 +302,58 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
   clearSelection: () => set({ selectedIds: [] }),
 
   beginPointerGesture: () => {
-    pointerGestureDepth++;
+    gesture = { start: frameOf(get()) };
   },
 
   endPointerGesture: () => {
-    pointerGestureDepth = Math.max(0, pointerGestureDepth - 1);
+    gesture = null;
   },
 
-  pushUndoSnapshot: () => {
-    const s = get();
-    const frame: UndoFrame = {
-      document: cloneDoc(s.document),
-      canvasWidth: s.canvasWidth,
-      canvasHeight: s.canvasHeight,
-      selectedIds: [...s.selectedIds],
-    };
-    set((st) => ({
-      undoStack: [...st.undoStack, frame].slice(-MAX_UNDO),
-      redoStack: [],
-    }));
+  pushUndoSnapshot: (coalesceKey) => {
+    const now = Date.now();
+    if (gesture) {
+      if (!gesture.start) return;
+      const { start } = gesture;
+      gesture.start = null;
+      lastUndoEdit = null;
+      set((s) => ({ undoStack: [...s.undoStack, start].slice(-MAX_UNDO), redoStack: [] }));
+      return;
+    }
+    const continuesLastEdit =
+      coalesceKey !== undefined &&
+      lastUndoEdit?.key === coalesceKey &&
+      now - lastUndoEdit.at < UNDO_COALESCE_MS;
+    lastUndoEdit = coalesceKey === undefined ? null : { key: coalesceKey, at: now };
+    if (continuesLastEdit) return;
+    set((s) => ({ undoStack: [...s.undoStack, frameOf(s)].slice(-MAX_UNDO), redoStack: [] }));
   },
 
   undo: () => {
     const s = get();
-    if (s.undoStack.length === 0) return;
-    const prev = s.undoStack[s.undoStack.length - 1];
-    const current: UndoFrame = {
-      document: cloneDoc(s.document),
-      canvasWidth: s.canvasWidth,
-      canvasHeight: s.canvasHeight,
-      selectedIds: [...s.selectedIds],
-    };
+    const prev = s.undoStack.at(-1);
+    if (!prev || gesture) return;
+    lastUndoEdit = null;
     set({
-      document: cloneDoc(prev.document),
-      canvasWidth: prev.canvasWidth,
-      canvasHeight: prev.canvasHeight,
+      ...prev,
       selectedIds: filterSelectionToExisting(prev.selectedIds, prev.document.objects),
       undoStack: s.undoStack.slice(0, -1),
-      redoStack: [...s.redoStack, current],
+      redoStack: [...s.redoStack, frameOf(s)],
       dirty: true,
     });
-    get().reconcileCanvas();
   },
 
   redo: () => {
     const s = get();
-    if (s.redoStack.length === 0) return;
-    const next = s.redoStack[s.redoStack.length - 1];
-    const current: UndoFrame = {
-      document: cloneDoc(s.document),
-      canvasWidth: s.canvasWidth,
-      canvasHeight: s.canvasHeight,
-      selectedIds: [...s.selectedIds],
-    };
+    const next = s.redoStack.at(-1);
+    if (!next || gesture) return;
+    lastUndoEdit = null;
     set({
-      document: cloneDoc(next.document),
-      canvasWidth: next.canvasWidth,
-      canvasHeight: next.canvasHeight,
+      ...next,
       selectedIds: filterSelectionToExisting(next.selectedIds, next.document.objects),
-      undoStack: [...s.undoStack, current].slice(-MAX_UNDO),
+      undoStack: [...s.undoStack, frameOf(s)].slice(-MAX_UNDO),
       redoStack: s.redoStack.slice(0, -1),
       dirty: true,
     });
-    get().reconcileCanvas();
   },
 
   copySelection: () => {
@@ -354,7 +362,7 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
     const ordered = s.document.objects.filter((o) => idSet.has(o.id));
     if (ordered.length === 0) return;
     const text = serializeLayoutClipboard(ordered);
-    void navigator.clipboard.writeText(text).catch(() => {});
+    void navigator.clipboard?.writeText(text).catch(() => {});
   },
 
   pasteClipboard: async () => {
@@ -365,53 +373,41 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
       return;
     }
     const objects = parseLayoutClipboard(text);
-    if (!objects || objects.length === 0) return;
-    get().pushUndoSnapshot();
-    const { snapToGrid } = get();
-    const offset = 32;
-    const additions: CanvasObject[] = [];
-    const newIds: string[] = [];
-    for (const o of objects) {
-      const nid = crypto.randomUUID();
-      newIds.push(nid);
-      additions.push({
-        ...o,
-        id: nid,
-        x: snap((o.x ?? 0) + offset, snapToGrid),
-        y: snap((o.y ?? 0) + offset, snapToGrid),
-      });
+    if (!objects) return;
+    get().addObjects(copyObjects(objects, snapToLayoutGrid(32, get().snapToGrid)));
+  },
+
+  addObjects: (additions) => {
+    const s = get();
+    if (additions.length === 0) return;
+    if (s.document.objects.length + additions.length > MAX_LAYOUT_OBJECTS) {
+      set({ lastError: `A layout can hold up to ${MAX_LAYOUT_OBJECTS} items.` });
+      return;
     }
-    set((st) => ({
-      document: { version: 1, objects: [...st.document.objects, ...additions] },
-      selectedIds: newIds,
+    s.pushUndoSnapshot();
+    set({
+      document: { version: 1, objects: [...s.document.objects, ...additions] },
+      selectedIds: additions.map((o) => o.id),
       dirty: true,
-    }));
+    });
     get().reconcileCanvas();
   },
 
   addObjectFromType: (type, at) => {
-    get().pushUndoSnapshot();
-    const base = defaultObjectForType(type);
-    const id = crypto.randomUUID();
-    const { snapToGrid, canvasWidth, canvasHeight } = get();
-    const x = snap(at?.x ?? 80 + Math.random() * (canvasWidth * 0.3), snapToGrid);
-    const y = snap(at?.y ?? 80 + Math.random() * (canvasHeight * 0.3), snapToGrid);
-    const next: CanvasObject = {
-      id,
-      ...base,
-      x,
-      y,
-    };
-    set((s) => ({
-      document: { version: 1, objects: [...s.document.objects, next] },
-      selectedIds: [id],
-      dirty: true,
-    }));
-    get().reconcileCanvas();
+    const { snapToGrid, addObjects } = get();
+    addObjects([
+      {
+        ...defaultObjectForType(type),
+        id: crypto.randomUUID(),
+        x: snapToLayoutGrid(Math.max(0, at?.x ?? 120), snapToGrid),
+        y: snapToLayoutGrid(Math.max(0, at?.y ?? 120), snapToGrid),
+      },
+    ]);
   },
 
   updateObject: (id, patch) => {
-    if (pointerGestureDepth === 0) get().pushUndoSnapshot();
+    const field = Object.keys(patch.meta ?? patch).join();
+    get().pushUndoSnapshot(`${id}:${field}`);
     set((s) => ({
       document: {
         version: 1,
@@ -453,51 +449,9 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
 
   duplicateSelection: () => {
     const s = get();
-    const idSet = new Set(s.selectedIds);
-    const toCopy = s.document.objects.filter((o) => idSet.has(o.id));
-    if (toCopy.length === 0) return;
-    get().pushUndoSnapshot();
-    const stagger = 24;
-    const oldToNewId = new Map<string, string>();
-    for (const o of toCopy) {
-      oldToNewId.set(o.id, crypto.randomUUID());
-    }
-    const oldGroupToNew = new Map<string, string>();
-    for (const o of toCopy) {
-      const g = o.meta.groupId;
-      if (g && !oldGroupToNew.has(g)) {
-        oldGroupToNew.set(g, crypto.randomUUID());
-      }
-    }
-    const additions: CanvasObject[] = [];
-    const newIds: string[] = [];
-    let i = 0;
-    for (const o of toCopy) {
-      const nid = oldToNewId.get(o.id)!;
-      newIds.push(nid);
-      const oldRing = o.meta.chairRingForTableId;
-      const newRing = oldRing && oldToNewId.has(oldRing) ? oldToNewId.get(oldRing)! : undefined;
-      const newGroup = o.meta.groupId ? oldGroupToNew.get(o.meta.groupId)! : undefined;
-      additions.push({
-        ...o,
-        id: nid,
-        x: o.x + stagger * (i + 1),
-        y: o.y + stagger * (i + 1),
-        label: o.label ? `${o.label} (copy)` : o.label,
-        meta: {
-          ...o.meta,
-          groupId: newGroup,
-          chairRingForTableId: newRing,
-        },
-      });
-      i++;
-    }
-    set((st) => ({
-      document: { version: 1, objects: [...st.document.objects, ...additions] },
-      selectedIds: newIds,
-      dirty: true,
-    }));
-    get().reconcileCanvas();
+    const selected = new Set(s.selectedIds);
+    const source = s.document.objects.filter((o) => selected.has(o.id));
+    s.addObjects(copyObjects(source, 24, (label) => (label ? `${label} (copy)` : label)));
   },
 
   groupSelection: () => {
@@ -538,64 +492,31 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
     const table = s.document.objects.find((o) => o.id === tableId && isTableLikeType(o.type));
     if (!table) return;
     const n = Math.min(24, Math.max(1, Math.round(count)));
-    get().pushUndoSnapshot();
-    const chairBase = defaultObjectForType("chair");
-    const spanPx = chairRingSpanPxForVenue(get().venueSetting);
-    const positions = computeChairRingPositions(table, n, spanPx, spanPx);
     const groupId = crypto.randomUUID();
-
-    const withoutOldRing = s.document.objects.filter(
-      (o) => !(o.type === "chair" && o.meta.chairRingForTableId === tableId),
+    const chairs = buildChairRing(
+      table,
+      n,
+      s.venueSetting,
+      { width: s.canvasWidth, height: s.canvasHeight },
+      groupId,
     );
+    const kept = s.document.objects
+      .filter((o) => !(o.type === "chair" && o.meta.chairRingForTableId === tableId))
+      .map((o) => {
+        if (o.id !== tableId) return o;
+        const meta = { ...o.meta, seatCount: n };
+        if (options?.includeTableInGroup) meta.groupId = groupId;
+        return { ...o, meta };
+      });
+    if (kept.length + chairs.length > MAX_LAYOUT_OBJECTS) {
+      set({ lastError: `A layout can hold up to ${MAX_LAYOUT_OBJECTS} items.` });
+      return;
+    }
 
-    const nextObjects = withoutOldRing.map((o) => {
-      if (o.id !== tableId) return o;
-      const meta = { ...o.meta, seatCount: n };
-      if (options?.includeTableInGroup) {
-        meta.groupId = groupId;
-      }
-      return { ...o, meta };
-    });
-
-    const { canvasWidth, canvasHeight } = s;
-    const newChairs: CanvasObject[] = positions.map((p) => {
-      const x = Math.round(p.x);
-      const y = Math.round(p.y);
-      const draft: CanvasObject = {
-        id: "",
-        type: "chair",
-        x,
-        y,
-        width: spanPx,
-        height: spanPx,
-        rotation: 0,
-        label: chairBase.label,
-        color: table.color || chairBase.color,
-        meta: {},
-      };
-      const facingDeg =
-        (chairFacingYawRad(draft, table, canvasWidth, canvasHeight) * 180) / Math.PI;
-      return {
-        id: crypto.randomUUID(),
-        type: "chair" as const,
-        x,
-        y,
-        width: spanPx,
-        height: spanPx,
-        rotation: Math.round(facingDeg),
-        label: chairBase.label,
-        color: table.color || chairBase.color,
-        meta: {
-          ...chairBase.meta,
-          groupId,
-          chairRingForTableId: tableId,
-        },
-      };
-    });
-
-    const chairIds = newChairs.map((c) => c.id);
+    s.pushUndoSnapshot();
+    const chairIds = chairs.map((c) => c.id);
     set({
-      document: { version: 1, objects: [...nextObjects, ...newChairs] },
+      document: { version: 1, objects: [...kept, ...chairs] },
       selectedIds: options?.includeTableInGroup ? [tableId, ...chairIds] : chairIds,
       dirty: true,
     });
@@ -618,35 +539,43 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
     }));
   },
 
-  setObjectPosition: (id, x, y) => {
-    const { snapToGrid } = get();
-    set((s) => ({
-      document: {
-        version: 1,
-        objects: s.document.objects.map((o) =>
-          o.id === id ? { ...o, x: snap(x, snapToGrid), y: snap(y, snapToGrid) } : o,
-        ),
-      },
-      dirty: true,
-    }));
+  setManyObjectPositions: (updates) => {
+    const map = new Map(updates.map((u) => [u.id, u] as const));
+    let moved = false;
+    const objects = get().document.objects.map((o) => {
+      const u = map.get(o.id);
+      if (!u) return o;
+      const x = Math.round(u.x);
+      const y = Math.round(u.y);
+      if (x === o.x && y === o.y) return o;
+      moved = true;
+      return { ...o, x, y };
+    });
+    if (!moved) return;
+    get().pushUndoSnapshot();
+    set({ document: { version: 1, objects }, dirty: true });
     get().reconcileCanvas();
   },
 
-  setManyObjectPositions: (updates) => {
-    if (updates.length === 0) return;
-    const { snapToGrid } = get();
-    const map = new Map(updates.map((u) => [u.id, u] as const));
-    set((s) => ({
+  nudgeSelection: (dx, dy) => {
+    const s = get();
+    const ids = new Set(expandDragIdsForGroups(s.selectedIds, s.document.objects));
+    const moving = s.document.objects.filter((o) => ids.has(o.id));
+    if (moving.length === 0) return;
+    // Stop the whole selection at the page edge so its shape is kept.
+    const stepX = Math.max(dx, -Math.min(...moving.map((o) => o.x)));
+    const stepY = Math.max(dy, -Math.min(...moving.map((o) => o.y)));
+    if (stepX === 0 && stepY === 0) return;
+    s.pushUndoSnapshot("nudge");
+    set({
       document: {
         version: 1,
-        objects: s.document.objects.map((o) => {
-          const u = map.get(o.id);
-          if (!u) return o;
-          return { ...o, x: snap(u.x, snapToGrid), y: snap(u.y, snapToGrid) };
-        }),
+        objects: s.document.objects.map((o) =>
+          ids.has(o.id) ? { ...o, x: o.x + stepX, y: o.y + stepY } : o,
+        ),
       },
       dirty: true,
-    }));
+    });
     get().reconcileCanvas();
   },
 
@@ -660,16 +589,14 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
     );
     if (!out) return;
     set({
-      canvasWidth: clampCanvasDimension(out.canvasWidth),
-      canvasHeight: clampCanvasDimension(out.canvasHeight),
+      canvasWidth: out.canvasWidth,
+      canvasHeight: out.canvasHeight,
       document: { version: 1, objects: out.objects },
       dirty: true,
     });
   },
 
   setZoom: (z) => set({ zoom: Math.min(1.6, Math.max(0.45, Math.round(z * 10) / 10)) }),
-  toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
-  toggleSnap: () => set((s) => ({ snapToGrid: !s.snapToGrid })),
 
   setEditorDisplayMode: (mode) => set({ editorDisplayMode: mode }),
   setBallroomCameraPreset: (preset) => set({ ballroomCameraPreset: preset }),
@@ -680,15 +607,22 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
   setBallroomShowPerson: (show) => set({ ballroomShowPerson: show }),
   setBallroomAutoChairs: (show) => set({ ballroomAutoChairs: show }),
 
-  markSaved: (updatedAt) => set({ dirty: false, lastSavedAt: updatedAt, lastError: null }),
-  markDirty: () => set({ dirty: true }),
+  markSaved: (updatedAt, saved) =>
+    set((s) => ({
+      dirty: !isSameSnapshot(snapshotOf(s), saved),
+      lastSavedAt: updatedAt,
+      lastError: null,
+      droppedCount: 0,
+      saveConflict: false,
+    })),
   setSaving: (v) => set({ isSaving: v }),
   setError: (msg) => set({ lastError: msg }),
 
-  loadDocument: (doc) => {
+  loadDocument: (doc, canvas) => {
     get().pushUndoSnapshot();
     set({
-      document: parseLayoutJson(doc),
+      document: doc,
+      ...(canvas ? { canvasWidth: canvas.width, canvasHeight: canvas.height } : {}),
       selectedIds: [],
       dirty: true,
     });

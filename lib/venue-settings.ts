@@ -1,5 +1,6 @@
 import type { LayoutJsonDocument } from "@/types/layout";
-import type { VenueSetting } from "@/types/layout";
+import { VENUE_SETTINGS, type VenueSetting } from "@/types/layout";
+import { CANVAS_PIXEL_BOUNDS } from "@/lib/canvas-size";
 import {
   ballroomSampleCanvasSize,
   bccSampleDocument,
@@ -56,18 +57,7 @@ export function initialLayoutDocumentForVenue(
 }
 
 export function parseVenueSetting(raw: unknown): VenueSetting {
-  if (raw === "church" || raw === "outdoor_garden" || raw === "ballroom") {
-    return raw;
-  }
-  return "ballroom";
-}
-
-/** Pixel bounds for layout page width/height (editor + dashboard). */
-export const CANVAS_PIXEL_BOUNDS = { min: 400, max: 5600 } as const;
-
-export function clampCanvasDimension(n: number, fallback: number): number {
-  const x = Number.isFinite(n) ? Math.round(n) : fallback;
-  return Math.min(CANVAS_PIXEL_BOUNDS.max, Math.max(CANVAS_PIXEL_BOUNDS.min, x));
+  return VENUE_SETTINGS.find((venue) => venue === raw) ?? "ballroom";
 }
 
 export type CanvasPageSizeValidation =

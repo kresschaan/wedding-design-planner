@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { clearAllDrafts } from "@/lib/layout-draft";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +20,8 @@ export function LogoutButton() {
       toast.error("Sign out failed", { description: error.message });
       return;
     }
+    // Drafts hold guest names, so they must not outlive the session on a shared computer.
+    clearAllDrafts();
     toast.success("Signed out");
     router.replace("/");
     router.refresh();

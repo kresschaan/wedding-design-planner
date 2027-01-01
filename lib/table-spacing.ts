@@ -1,23 +1,16 @@
 import type { CanvasObject } from "@/types/layout";
 import { isTableLikeType } from "@/types/layout";
-import { minTableCenterDistancePx, tableChairEnvelopeRadiusPx } from "@/lib/reception-table-grid";
-
-export { minTableCenterDistancePx, tableChairEnvelopeRadiusPx };
+import { minTableCenterDistancePx } from "@/lib/reception-table-grid";
 
 function tableCenter(o: CanvasObject): [number, number] {
   return [o.x + o.width / 2, o.y + o.height / 2];
-}
-
-/** @deprecated Use `tableChairEnvelopeRadiusPx` — kept as alias for callers. */
-export function tableWithChairsOuterRadiusPx(table: CanvasObject, chairSpanPx: number): number {
-  return tableChairEnvelopeRadiusPx(table, chairSpanPx);
 }
 
 /**
  * After a drag, nudge moved table-like objects so every pair meets `minTableCenterDistancePx`.
  * Only objects in `movedIds` are shifted (fixed tables stay put). Returns position updates.
  *
- * @param chairSpanPx Pass `chairSpanPxForLayout()` from `lib/layout-chair-span` so clearance matches 3D GLB chair width.
+ * @param chairSpanPx Pass a span from `lib/layout-chair-span` so clearance matches 3D GLB chair width.
  */
 export function resolveTableSpacingAfterDrag(
   objects: CanvasObject[],
@@ -25,7 +18,7 @@ export function resolveTableSpacingAfterDrag(
   chairSpanPx: number,
 ): { id: string; x: number; y: number }[] {
   const moved = new Set(movedIds);
-  let next: CanvasObject[] = objects.map((o) => ({ ...o }));
+  const next: CanvasObject[] = objects.map((o) => ({ ...o }));
 
   const write = (id: string, x: number, y: number) => {
     const i = next.findIndex((o) => o.id === id);

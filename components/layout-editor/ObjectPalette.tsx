@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import type { CanvasObjectType } from "@/types/layout";
 import { paletteItemsForVenue } from "@/lib/palette-presets";
+import { visibleCanvasCenter } from "@/lib/canvas-viewport";
 import { useLayoutEditorStore } from "@/stores/layout-editor-store";
 import { PaletteMiniThumb } from "@/components/layout-editor/palette-mini-thumb";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -10,9 +11,11 @@ import { Separator } from "@/components/ui/separator";
 
 interface ObjectPaletteProps {
   variant?: "sidebar" | "sheet";
+  /** Called after an item was added by click, tap or keyboard. */
+  onAdded?: () => void;
 }
 
-export function ObjectPalette({ variant = "sidebar" }: ObjectPaletteProps) {
+export function ObjectPalette({ variant = "sidebar", onAdded }: ObjectPaletteProps) {
   const venueSetting = useLayoutEditorStore((s) => s.venueSetting);
   const items = paletteItemsForVenue(venueSetting);
 
@@ -20,6 +23,11 @@ export function ObjectPalette({ variant = "sidebar" }: ObjectPaletteProps) {
     e.dataTransfer.setData("application/x-wdp-type", type);
     e.dataTransfer.effectAllowed = "copy";
   }, []);
+
+  const addAtVisibleCenter = (type: CanvasObjectType) => {
+    useLayoutEditorStore.getState().addObjectFromType(type, visibleCanvasCenter());
+    onAdded?.();
+  };
 
   const root =
     variant === "sheet"
@@ -32,7 +40,7 @@ export function ObjectPalette({ variant = "sidebar" }: ObjectPaletteProps) {
         <div>
           <p className="text-sm font-semibold tracking-tight">Venue library</p>
           <p className="text-xs text-muted-foreground">
-            Drag items onto the canvas. Top‑down shapes are optimized for desktop.
+            Drag items onto the canvas, or click to add. Top‑down shapes are optimized for desktop.
           </p>
         </div>
       ) : null}
@@ -45,6 +53,8 @@ export function ObjectPalette({ variant = "sidebar" }: ObjectPaletteProps) {
                 type="button"
                 draggable
                 onDragStart={(e) => onDragStart(e, item.type)}
+                onClick={() => addAtVisibleCenter(item.type)}
+                aria-label={`Add ${item.title}`}
                 className="flex w-full cursor-grab items-center gap-3 rounded-lg border border-transparent bg-muted/40 px-2.5 py-2 text-left text-sm transition hover:border-border hover:bg-muted active:cursor-grabbing"
               >
                 <PaletteMiniThumb type={item.type} />

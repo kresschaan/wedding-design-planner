@@ -148,19 +148,6 @@ export function chairRingRadiiPx(
   };
 }
 
-/**
- * Distance from table center to each chair center on a circular ring (legacy helper).
- * @deprecated Prefer `chairRingRadiiPx` — uses max(width,height) and over-pads rectangles.
- */
-export function chairRingCenterRadiusPx(
-  table: CanvasObject,
-  chairCount: number,
-  chairSpanPx: number,
-): number {
-  const { rx, ry } = chairRingRadiiPx(table, chairCount, chairSpanPx);
-  return Math.max(rx, ry);
-}
-
 /** Furthest chair-center distance from table center — for table–table clearance. */
 export function chairRingEnvelopeRadiusPx(
   table: Pick<CanvasObject, "width" | "height" | "type" | "meta">,

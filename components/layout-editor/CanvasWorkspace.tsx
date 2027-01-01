@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLayoutEditorStore } from "@/stores/layout-editor-store";
-import type { CanvasObjectType } from "@/types/layout";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { snapToLayoutGrid, useLayoutEditorStore } from "@/stores/layout-editor-store";
+import { registerCanvasViewport } from "@/lib/canvas-viewport";
 import { CanvasObjectView } from "./CanvasObject";
 import { cn } from "@/lib/utils";
 import type { ResizeEdge } from "@/lib/canvas-resize";
@@ -20,12 +20,13 @@ import {
   expandTableSpacingUpdatesWithRingChairs,
   resolveTableSpacingAfterDrag,
 } from "@/lib/table-spacing";
-import { isTableLikeType } from "@/types/layout";
+import { isCanvasObjectType, isTableLikeType } from "@/types/layout";
 
-const LAYOUT_GRID = 20;
 const RESIZE_MIN = 16;
 /** Canvas px — below this, treat as click not a selection box. */
 const MARQUEE_MIN_SIZE = 4;
+/** Screen px the pointer must travel before a press counts as a drag or resize. */
+const DRAG_THRESHOLD = 3;
 
 function clientToCanvas(
   el: HTMLDivElement,
@@ -40,17 +41,13 @@ function clientToCanvas(
   return { x, y };
 }
 
-function snapScalar(v: number, snapToGrid: boolean): number {
-  if (!snapToGrid) return Math.round(v);
-  return Math.round(v / LAYOUT_GRID) * LAYOUT_GRID;
-}
-
 type ResizeSession = {
   id: string;
   edge: ResizeEdge;
   orig: { x: number; y: number; w: number; h: number };
   startPointerCanvasX: number;
   startPointerCanvasY: number;
+  moved: boolean;
 };
 
 type DragSession = {
@@ -59,6 +56,10 @@ type DragSession = {
   starts: Record<string, { x: number; y: number }>;
   offsetX: number;
   offsetY: number;
+  clientX: number;
+  clientY: number;
+  /** False until the pointer passes the threshold, so a click never moves anything. */
+  moved: boolean;
 };
 
 type MarqueeSession = {
@@ -71,6 +72,8 @@ type MarqueeSession = {
 };
 
 export function CanvasWorkspace() {
+  const helpId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragSession | null>(null);
   const resizeSessionRef = useRef<ResizeSession | null>(null);
@@ -90,7 +93,6 @@ export function CanvasWorkspace() {
 
   const objects = useLayoutEditorStore((s) => s.document.objects);
   const selectedIds = useLayoutEditorStore((s) => s.selectedIds);
-  const beginPointerGesture = useLayoutEditorStore((s) => s.beginPointerGesture);
   const setManyObjectPositions = useLayoutEditorStore((s) => s.setManyObjectPositions);
   const addObjectFromType = useLayoutEditorStore((s) => s.addObjectFromType);
   const canvasWidth = useLayoutEditorStore((s) => s.canvasWidth);
@@ -99,10 +101,30 @@ export function CanvasWorkspace() {
   const zoom = useLayoutEditorStore((s) => s.zoom);
   const venueSetting = useLayoutEditorStore((s) => s.venueSetting);
 
-  const selectedSet = new Set(selectedIds);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  useEffect(
+    () =>
+      registerCanvasViewport(() => {
+        const view = scrollRef.current?.getBoundingClientRect();
+        const el = canvasRef.current;
+        if (!view || !el) return null;
+        const s = useLayoutEditorStore.getState();
+        return clientToCanvas(
+          el,
+          view.left + view.width / 2,
+          view.top + view.height / 2,
+          s.canvasWidth,
+          s.canvasHeight,
+        );
+      }),
+    [],
+  );
 
   useEffect(() => {
     return () => {
+      // Switching to 3D mid-drag must not leave undo waiting for the gesture to end.
+      useLayoutEditorStore.getState().endPointerGesture();
       const L = marqueeListenersRef.current;
       if (L) {
         window.removeEventListener("pointermove", L.move);
@@ -153,66 +175,52 @@ export function CanvasWorkspace() {
       .map((o) => o.id);
 
     if (hitIds.length === 0) {
-      if (!session.additive) {
-        st.pushUndoSnapshot();
-        st.setSelectedIds([]);
-      }
+      if (!session.additive) st.setSelectedIds([]);
       teardownMarqueeListeners();
       return;
     }
 
-    st.pushUndoSnapshot();
-    if (session.additive) {
-      const merged: string[] = [...st.selectedIds];
-      for (const id of hitIds) {
-        if (!merged.includes(id)) merged.push(id);
-      }
-      st.setSelectedIds(merged);
-    } else {
-      st.setSelectedIds(hitIds);
-    }
+    st.setSelectedIds(session.additive ? [...st.selectedIds, ...hitIds] : hitIds);
     teardownMarqueeListeners();
   }, [teardownMarqueeListeners]);
 
-  const onPointerDownObject = useCallback(
-    (e: React.PointerEvent, id: string) => {
-      if (e.button !== 0) return;
-      e.stopPropagation();
-      e.preventDefault();
-      const additive = e.metaKey || e.ctrlKey;
-      const st0 = useLayoutEditorStore.getState();
-      st0.pushUndoSnapshot();
-      st0.pickObject(id, additive);
-      const st = useLayoutEditorStore.getState();
-      const clicked = st.document.objects.find((x) => x.id === id);
-      if (clicked?.meta.locked) {
-        return;
-      }
-      const dragIds = expandDragIdsForGroups(st.selectedIds, st.document.objects);
-      if (dragIds.length === 0) {
-        return;
-      }
-      beginPointerGesture();
-      const starts: Record<string, { x: number; y: number }> = {};
-      for (const oid of dragIds) {
-        const o = st.document.objects.find((x) => x.id === oid);
-        if (o) starts[oid] = { x: o.x, y: o.y };
-      }
-      const o = st.document.objects.find((x) => x.id === id);
-      const el = canvasRef.current;
-      if (!o || !el) return;
-      const { x, y } = clientToCanvas(el, e.clientX, e.clientY, canvasWidth, canvasHeight);
-      dragRef.current = {
-        ids: dragIds,
-        primaryId: id,
-        starts,
-        offsetX: x - o.x,
-        offsetY: y - o.y,
-      };
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    },
-    [beginPointerGesture, canvasHeight, canvasWidth],
-  );
+  const selectObject = useCallback((id: string, additive: boolean) => {
+    useLayoutEditorStore.getState().pickObject(id, additive);
+  }, []);
+
+  const onPointerDownObject = useCallback((e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    // preventDefault stops native focusing, which the keyboard shortcuts rely on.
+    e.currentTarget.focus({ preventScroll: true });
+    useLayoutEditorStore.getState().pickObject(id, e.metaKey || e.ctrlKey);
+    const st = useLayoutEditorStore.getState();
+    const clicked = st.document.objects.find((x) => x.id === id);
+    const el = canvasRef.current;
+    if (!clicked || clicked.meta.locked || !el) return;
+    const dragIds = expandDragIdsForGroups(st.selectedIds, st.document.objects);
+    if (!dragIds.includes(id)) return;
+
+    const dragged = new Set(dragIds);
+    const starts: DragSession["starts"] = {};
+    for (const o of st.document.objects) {
+      if (dragged.has(o.id)) starts[o.id] = { x: o.x, y: o.y };
+    }
+    const { x, y } = clientToCanvas(el, e.clientX, e.clientY, st.canvasWidth, st.canvasHeight);
+    dragRef.current = {
+      ids: dragIds,
+      primaryId: id,
+      starts,
+      offsetX: x - clicked.x,
+      offsetY: y - clicked.y,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      moved: false,
+    };
+    st.beginPointerGesture();
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }, []);
 
   const onResizePointerDown = useCallback((e: React.PointerEvent, id: string, edge: ResizeEdge) => {
     if (e.button !== 0) return;
@@ -221,7 +229,6 @@ export function CanvasWorkspace() {
     const st = useLayoutEditorStore.getState();
     const o = st.document.objects.find((x) => x.id === id);
     if (!o || o.meta.locked) return;
-    st.pushUndoSnapshot();
     st.beginPointerGesture();
     const { x, y } = clientToCanvas(el, e.clientX, e.clientY, st.canvasWidth, st.canvasHeight);
     resizeSessionRef.current = {
@@ -230,12 +237,18 @@ export function CanvasWorkspace() {
       orig: { x: o.x, y: o.y, w: o.width, h: o.height },
       startPointerCanvasX: x,
       startPointerCanvasY: y,
+      moved: false,
     };
 
     const move = (ev: PointerEvent) => {
       const session = resizeSessionRef.current;
       const canvasEl = canvasRef.current;
       if (!session || !canvasEl) return;
+      if (!session.moved) {
+        const travel = Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY);
+        if (travel < DRAG_THRESHOLD) return;
+        session.moved = true;
+      }
       const cur = useLayoutEditorStore.getState();
       const pos = clientToCanvas(
         canvasEl,
@@ -252,21 +265,21 @@ export function CanvasWorkspace() {
 
       if (isUniformScaleResizeType(obj.type)) {
         const raw = computeUniformSquareResize(session.edge, session.orig, dcx, dcy, RESIZE_MIN);
-        const s = Math.max(RESIZE_MIN, snapScalar(raw.w, snap));
+        const s = Math.max(RESIZE_MIN, snapToLayoutGrid(raw.w, snap));
         const cx = session.orig.x + session.orig.w / 2;
         const cy = session.orig.y + session.orig.h / 2;
-        const px = snapScalar(cx - s / 2, snap);
-        const py = snapScalar(cy - s / 2, snap);
+        const px = snapToLayoutGrid(cx - s / 2, snap);
+        const py = snapToLayoutGrid(cy - s / 2, snap);
         cur.updateObject(session.id, { x: px, y: py, width: s, height: s });
         return;
       }
 
       const next = computeResizedRect(session.edge, session.orig, dcx, dcy, RESIZE_MIN, RESIZE_MIN);
       cur.updateObject(session.id, {
-        x: snapScalar(next.x, snap),
-        y: snapScalar(next.y, snap),
-        width: Math.max(RESIZE_MIN, snapScalar(next.w, snap)),
-        height: Math.max(RESIZE_MIN, snapScalar(next.h, snap)),
+        x: snapToLayoutGrid(next.x, snap),
+        y: snapToLayoutGrid(next.y, snap),
+        width: Math.max(RESIZE_MIN, snapToLayoutGrid(next.w, snap)),
+        height: Math.max(RESIZE_MIN, snapToLayoutGrid(next.h, snap)),
       });
     };
 
@@ -288,23 +301,32 @@ export function CanvasWorkspace() {
       const drag = dragRef.current;
       const el = canvasRef.current;
       if (!drag || !el) return;
+      if (!drag.moved) {
+        const travel = Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY);
+        if (travel < DRAG_THRESHOLD) return;
+        drag.moved = true;
+      }
       const st = useLayoutEditorStore.getState();
       const { x, y } = clientToCanvas(el, e.clientX, e.clientY, st.canvasWidth, st.canvasHeight);
       const primary = drag.starts[drag.primaryId];
-      if (!primary) return;
-      const nx = Math.max(0, x - drag.offsetX);
-      const ny = Math.max(0, y - drag.offsetY);
-      const dx = nx - primary.x;
-      const dy = ny - primary.y;
-      const updates = drag.ids.map((oid) => {
-        const s0 = drag.starts[oid];
-        return {
+      const starts = Object.values(drag.starts);
+      // Only the grabbed object snaps. The rest move by the same delta, otherwise a chair ring
+      // would bend as each chair rounded to the grid on its own.
+      const dx = Math.max(
+        snapToLayoutGrid(x - drag.offsetX, st.snapToGrid) - primary.x,
+        -Math.min(...starts.map((p) => p.x)),
+      );
+      const dy = Math.max(
+        snapToLayoutGrid(y - drag.offsetY, st.snapToGrid) - primary.y,
+        -Math.min(...starts.map((p) => p.y)),
+      );
+      setManyObjectPositions(
+        drag.ids.map((oid) => ({
           id: oid,
-          x: Math.max(0, s0.x + dx),
-          y: Math.max(0, s0.y + dy),
-        };
-      });
-      setManyObjectPositions(updates);
+          x: drag.starts[oid].x + dx,
+          y: drag.starts[oid].y + dy,
+        })),
+      );
       if (drag.ids.length === 1) {
         const cur = useLayoutEditorStore.getState();
         const dragged = cur.document.objects.find((o) => o.id === drag.ids[0]);
@@ -337,7 +359,7 @@ export function CanvasWorkspace() {
 
   const endDrag = useCallback(() => {
     const drag = dragRef.current;
-    if (drag) {
+    if (drag?.moved) {
       let st = useLayoutEditorStore.getState();
       if (drag.ids.length === 1) {
         const chair = st.document.objects.find((o) => o.id === drag.ids[0]);
@@ -366,7 +388,14 @@ export function CanvasWorkspace() {
         const before = st.document.objects;
         let updates = resolveTableSpacingAfterDrag(before, drag.ids, chairSpanPx);
         if (updates.length > 0) {
-          updates = expandTableSpacingUpdatesWithRingChairs(before, updates);
+          updates = expandTableSpacingUpdatesWithRingChairs(
+            before,
+            updates.map((u) => ({
+              id: u.id,
+              x: snapToLayoutGrid(u.x, st.snapToGrid),
+              y: snapToLayoutGrid(u.y, st.snapToGrid),
+            })),
+          );
           let movedPx = 0;
           for (const u of updates) {
             const prev = before.find((o) => o.id === u.id);
@@ -380,8 +409,8 @@ export function CanvasWorkspace() {
           }
         }
       }
-      useLayoutEditorStore.getState().endPointerGesture();
     }
+    if (drag) useLayoutEditorStore.getState().endPointerGesture();
     dragRef.current = null;
     setChairSlotPreview(null);
   }, []);
@@ -393,8 +422,8 @@ export function CanvasWorkspace() {
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const type = e.dataTransfer.getData("application/x-wdp-type") as CanvasObjectType;
-    if (!type) return;
+    const type = e.dataTransfer.getData("application/x-wdp-type");
+    if (!isCanvasObjectType(type)) return;
     const el = canvasRef.current;
     if (!el) return;
     const st = useLayoutEditorStore.getState();
@@ -459,11 +488,16 @@ export function CanvasWorkspace() {
 
   return (
     <div
+      ref={scrollRef}
       className="relative min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-border/80 bg-muted/30 px-4 py-5 pb-20 pt-6 sm:px-8 sm:pb-24 sm:pt-8 [scrollbar-gutter:stable]"
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
+      <p id={helpId} className="sr-only">
+        Tab to an item and press Enter to select it. Arrow keys move the selection by one grid step,
+        or by one pixel with Shift. Delete removes it. Escape clears the selection.
+      </p>
       {/*
         w-max + min-w-full (and h-max + min-h-full) so scrollWidth/scrollHeight
         include the full scaled canvas — w-full alone capped the scroll box to the viewport
@@ -495,13 +529,15 @@ export function CanvasWorkspace() {
             onDrop={onDrop}
             role="application"
             aria-label="Venue layout canvas"
+            aria-describedby={helpId}
           >
             {objects.map((o) => (
               <CanvasObjectView
                 key={o.id}
                 obj={o}
                 selected={selectedSet.has(o.id)}
-                chairSlotPreview={chairSlotPreview}
+                chairSlotPreview={chairSlotPreview?.tableId === o.id ? chairSlotPreview : null}
+                onSelect={selectObject}
                 venueSetting={venueSetting}
                 onPointerDown={onPointerDownObject}
                 onResizePointerDown={onResizePointerDown}

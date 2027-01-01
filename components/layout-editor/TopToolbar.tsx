@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect } from "react";
 import { notify } from "@/lib/notify";
 import { ArrowLeft, Box, LayoutGrid, Minus, Plus, Save, Sparkles } from "lucide-react";
 import { useLayoutEditorStore } from "@/stores/layout-editor-store";
-import { createClient } from "@/lib/supabase/client";
+import type { LayoutSaver } from "@/lib/layout-saver";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -22,22 +21,26 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { CANVAS_PIXEL_BOUNDS } from "@/lib/canvas-size";
+import { LAYOUT_AUTO_SAVE_INTERVAL_MINUTES } from "@/lib/layout-auto-save";
 import {
-  LAYOUT_AUTO_SAVE_INTERVAL_MINUTES,
-  LAYOUT_AUTO_SAVE_INTERVAL_MS,
-} from "@/lib/layout-auto-save";
-import {
-  CANVAS_PIXEL_BOUNDS,
   VENUE_DEFAULT_CANVAS,
   VENUE_PRESET_LABELS,
   initialLayoutDocumentForVenue,
   parseVenueSetting,
 } from "@/lib/venue-settings";
 import { VENUE_SETTINGS } from "@/types/layout";
+import { NumberField } from "./NumberField";
 
-export function TopToolbar() {
+interface TopToolbarProps {
+  saver: LayoutSaver;
+  exit: { href: string; label: string };
+  /** False when the database predates the venue column, so the choice could not be stored. */
+  savesVenueSetting: boolean;
+}
+
+export function TopToolbar({ saver, exit, savesVenueSetting }: TopToolbarProps) {
   const router = useRouter();
-  const layoutId = useLayoutEditorStore((s) => s.layoutId);
   const name = useLayoutEditorStore((s) => s.name);
   const setMeta = useLayoutEditorStore((s) => s.setMeta);
   const dirty = useLayoutEditorStore((s) => s.dirty);
@@ -54,85 +57,33 @@ export function TopToolbar() {
   const venueName = useLayoutEditorStore((s) => s.venueName);
   const location = useLayoutEditorStore((s) => s.location);
   const venueSetting = useLayoutEditorStore((s) => s.venueSetting);
-  const persistVenueSettingToDb = useLayoutEditorStore((s) => s.persistVenueSettingToDb);
   const editorDisplayMode = useLayoutEditorStore((s) => s.editorDisplayMode);
   const setEditorDisplayMode = useLayoutEditorStore((s) => s.setEditorDisplayMode);
   const loadDocument = useLayoutEditorStore((s) => s.loadDocument);
 
-  const replaceWithTemplate = useCallback(() => {
+  const replaceWithTemplate = () => {
     const label = VENUE_PRESET_LABELS[venueSetting].title;
     const ok = window.confirm(
       `Replace everything on this canvas with the ${label} sample template? Your current items will be cleared (you can undo with ⌘/Ctrl+Z).`,
     );
     if (!ok) return;
-    const canvas = VENUE_DEFAULT_CANVAS[venueSetting];
-    setCanvasSize(canvas.width, canvas.height);
-    loadDocument(initialLayoutDocumentForVenue(venueSetting, true));
+    loadDocument(
+      initialLayoutDocumentForVenue(venueSetting, true),
+      VENUE_DEFAULT_CANVAS[venueSetting],
+    );
     notify.success(`Loaded the ${label} sample template`);
-  }, [loadDocument, setCanvasSize, venueSetting]);
+  };
 
-  const markSaved = useLayoutEditorStore((s) => s.markSaved);
-  const setSaving = useLayoutEditorStore((s) => s.setSaving);
-  const setError = useLayoutEditorStore((s) => s.setError);
-
-  /** Reads latest editor state from the store so timers and callbacks stay correct without stale closures. */
-  const saveFn = useCallback(
-    async (source: "manual" | "auto") => {
-      const s = useLayoutEditorStore.getState();
-      if (!s.layoutId) return false;
-      if (source === "auto" && (!s.dirty || s.isSaving)) return false;
-      if (source === "manual" && s.isSaving) return false;
-
-      setSaving(true);
-      setError(null);
-      const supabase = createClient();
-      const payload: Record<string, unknown> = {
-        name: s.name,
-        venue_name: s.venueName,
-        location: s.location,
-        canvas_width: s.canvasWidth,
-        canvas_height: s.canvasHeight,
-        layout_json: s.document,
-      };
-      if (s.persistVenueSettingToDb) {
-        payload.venue_setting = s.venueSetting;
-      }
-      const { data, error } = await supabase
-        .from("layouts")
-        .update(payload)
-        .eq("id", s.layoutId)
-        .select("updated_at")
-        .single();
-
-      setSaving(false);
-      if (error) {
-        setError(error.message);
-        notify.error("Could not save layout", { description: error.message });
-        return false;
-      }
-      if (data?.updated_at) {
-        markSaved(data.updated_at);
-        if (source === "manual") {
-          notify.success("Layout saved");
-        } else {
-          notify.success("Layout auto-saved", { duration: 2500 });
-        }
-        router.refresh();
-        return true;
-      }
-      return false;
-    },
-    [markSaved, router, setError, setSaving],
-  );
-
-  useEffect(() => {
-    if (!layoutId) return;
-    const tick = () => {
-      void saveFn("auto");
-    };
-    const id = window.setInterval(tick, LAYOUT_AUTO_SAVE_INTERVAL_MS);
-    return () => window.clearInterval(id);
-  }, [layoutId, saveFn]);
+  /** Finish saving before leaving, and ask if that did not work. */
+  const leaveEditor = async () => {
+    const saved = await saver.flush();
+    if (
+      saved ||
+      window.confirm("Your latest changes could not be saved. Leave the editor anyway?")
+    ) {
+      router.push(exit.href);
+    }
+  };
 
   const savedLabel = lastSavedAt
     ? new Intl.DateTimeFormat(undefined, {
@@ -144,11 +95,16 @@ export function TopToolbar() {
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-border/80 bg-card/60 px-4 py-3 backdrop-blur">
       <Link
-        href="/dashboard"
+        href={exit.href}
+        onNavigate={(e) => {
+          if (!dirty && !isSaving) return;
+          e.preventDefault();
+          void leaveEditor();
+        }}
         className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "inline-flex gap-2")}
       >
         <ArrowLeft className="size-4" aria-hidden />
-        Dashboard
+        {exit.label}
       </Link>
       <Separator orientation="vertical" className="hidden h-8 sm:block" />
       <div className="flex min-w-[200px] flex-1 flex-col gap-1">
@@ -158,6 +114,7 @@ export function TopToolbar() {
         <Input
           id="layout-name"
           value={name}
+          maxLength={200}
           onChange={(e) => setMeta({ name: e.target.value })}
           className="h-9 max-w-md border-transparent bg-transparent text-base font-semibold shadow-none focus-visible:ring-1"
         />
@@ -168,7 +125,7 @@ export function TopToolbar() {
           <label className="sr-only" htmlFor="toolbar-venue-setting">
             Venue setting
           </label>
-          {persistVenueSettingToDb ? (
+          {savesVenueSetting ? (
             <select
               id="toolbar-venue-setting"
               className="h-8 max-w-[11rem] rounded-md border border-border bg-background px-2 text-xs text-foreground shadow-sm"
@@ -193,8 +150,12 @@ export function TopToolbar() {
           <span className="text-muted-foreground/80" title="Background save interval">
             Auto-save ~{LAYOUT_AUTO_SAVE_INTERVAL_MINUTES} min
           </span>
-          {isSaving ? <span>Saving…</span> : null}
-          {lastError ? <span className="text-destructive">{lastError}</span> : null}
+          {isSaving ? <span role="status">Saving…</span> : null}
+          {lastError ? (
+            <span role="alert" className="text-destructive">
+              {lastError}
+            </span>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -272,9 +233,8 @@ export function TopToolbar() {
           <label className="sr-only" htmlFor="toolbar-canvas-w">
             Canvas width
           </label>
-          <Input
+          <NumberField
             id="toolbar-canvas-w"
-            type="number"
             min={CANVAS_PIXEL_BOUNDS.min}
             max={CANVAS_PIXEL_BOUNDS.max}
             step={1}
@@ -282,15 +242,14 @@ export function TopToolbar() {
             className="h-8 w-[4.25rem] px-2 text-xs tabular-nums"
             value={canvasWidth}
             disabled={editorDisplayMode !== "floor_plan"}
-            onChange={(e) => setCanvasSize(Number(e.target.value) || canvasWidth, canvasHeight)}
+            onValueChange={(w = canvasWidth) => setCanvasSize(w, canvasHeight)}
           />
           <span className="text-xs text-muted-foreground">×</span>
           <label className="sr-only" htmlFor="toolbar-canvas-h">
             Canvas height
           </label>
-          <Input
+          <NumberField
             id="toolbar-canvas-h"
-            type="number"
             min={CANVAS_PIXEL_BOUNDS.min}
             max={CANVAS_PIXEL_BOUNDS.max}
             step={1}
@@ -298,7 +257,7 @@ export function TopToolbar() {
             className="h-8 w-[4.25rem] px-2 text-xs tabular-nums"
             value={canvasHeight}
             disabled={editorDisplayMode !== "floor_plan"}
-            onChange={(e) => setCanvasSize(canvasWidth, Number(e.target.value) || canvasHeight)}
+            onValueChange={(h = canvasHeight) => setCanvasSize(canvasWidth, h)}
           />
         </div>
         <DropdownMenu>
@@ -327,7 +286,7 @@ export function TopToolbar() {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Template</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={() => replaceWithTemplate()}>
+              <DropdownMenuItem onClick={replaceWithTemplate}>
                 Replace with {VENUE_PRESET_LABELS[venueSetting].title} sample
               </DropdownMenuItem>
               <p className="px-2 pb-1 text-xs text-muted-foreground">
@@ -338,8 +297,8 @@ export function TopToolbar() {
             <DropdownMenuSeparator />
             <p className="px-2 pb-1 text-xs text-muted-foreground">
               Drag on empty canvas to draw a selection box (Shift adds). Multi-select: ⌘/Ctrl+click.
-              Keys (when not in a field): ⌘Z undo, ⇧⌘Z redo, ⌘C copy, ⌘V paste, Delete removes
-              selection, Esc clears selection.
+              Keys (when not in a field): arrows move the selection (⇧ for 1 px), ⌘Z undo, ⇧⌘Z redo,
+              ⌘C copy, ⌘V paste, Delete removes selection, Esc clears selection.
             </p>
             <DropdownMenuSeparator />
             <div className="space-y-2 px-2 py-1.5">
@@ -348,35 +307,33 @@ export function TopToolbar() {
                 {CANVAS_PIXEL_BOUNDS.max}.
               </p>
               <div className="flex gap-2">
-                <Input
-                  type="number"
+                <NumberField
                   aria-label="Canvas width"
                   min={CANVAS_PIXEL_BOUNDS.min}
                   max={CANVAS_PIXEL_BOUNDS.max}
                   step={1}
                   inputMode="numeric"
                   value={canvasWidth}
-                  onChange={(e) =>
-                    setCanvasSize(Number(e.target.value) || canvasWidth, canvasHeight)
-                  }
+                  onValueChange={(w = canvasWidth) => setCanvasSize(w, canvasHeight)}
                 />
-                <Input
-                  type="number"
+                <NumberField
                   aria-label="Canvas height"
                   min={CANVAS_PIXEL_BOUNDS.min}
                   max={CANVAS_PIXEL_BOUNDS.max}
                   step={1}
                   inputMode="numeric"
                   value={canvasHeight}
-                  onChange={(e) =>
-                    setCanvasSize(canvasWidth, Number(e.target.value) || canvasHeight)
-                  }
+                  onValueChange={(h = canvasHeight) => setCanvasSize(canvasWidth, h)}
                 />
               </div>
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button type="button" onClick={() => void saveFn("manual")} disabled={isSaving || !dirty}>
+        <Button
+          type="button"
+          onClick={() => void saver.save("manual")}
+          disabled={isSaving || !dirty}
+        >
           <Save className="mr-2 size-4" aria-hidden />
           Save now
         </Button>

@@ -1,10 +1,12 @@
+import { z } from "zod";
+import { readJson, writeJson } from "@/lib/browser-storage";
+
 const STORAGE_KEY = "wdp.layoutEditor.panels.v1";
 const CHANGE_EVENT = "wdp:layout-editor-panels";
 
-export type LayoutEditorPanelPrefs = {
-  leftOpen: boolean;
-  rightOpen: boolean;
-};
+const prefsSchema = z.object({ leftOpen: z.boolean(), rightOpen: z.boolean() });
+
+export type LayoutEditorPanelPrefs = z.infer<typeof prefsSchema>;
 
 export const DEFAULT_LAYOUT_EDITOR_PANEL_PREFS: LayoutEditorPanelPrefs = {
   leftOpen: false,
@@ -22,26 +24,14 @@ export function markLayoutEditorPanelPrefsHydrated(): void {
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
 }
 
-function parseStored(raw: string | null): LayoutEditorPanelPrefs {
-  if (!raw) return DEFAULT_LAYOUT_EDITOR_PANEL_PREFS;
-  try {
-    const j = JSON.parse(raw) as Partial<LayoutEditorPanelPrefs>;
-    return {
-      leftOpen:
-        typeof j.leftOpen === "boolean" ? j.leftOpen : DEFAULT_LAYOUT_EDITOR_PANEL_PREFS.leftOpen,
-      rightOpen:
-        typeof j.rightOpen === "boolean"
-          ? j.rightOpen
-          : DEFAULT_LAYOUT_EDITOR_PANEL_PREFS.rightOpen,
-    };
-  } catch {
-    return DEFAULT_LAYOUT_EDITOR_PANEL_PREFS;
-  }
+function parsePrefs(stored: unknown): LayoutEditorPanelPrefs {
+  const parsed = prefsSchema.safeParse(stored);
+  return parsed.success ? parsed.data : DEFAULT_LAYOUT_EDITOR_PANEL_PREFS;
 }
 
 function readFromStorage(): LayoutEditorPanelPrefs {
   if (typeof window === "undefined") return DEFAULT_LAYOUT_EDITOR_PANEL_PREFS;
-  return parseStored(window.localStorage.getItem(STORAGE_KEY));
+  return parsePrefs(readJson(STORAGE_KEY));
 }
 
 /** Stable reference when values are unchanged (for useSyncExternalStore). */
@@ -82,11 +72,7 @@ export function patchLayoutEditorPanelPrefs(patch: Partial<LayoutEditorPanelPref
     leftOpen: patch.leftOpen ?? cur.leftOpen,
     rightOpen: patch.rightOpen ?? cur.rightOpen,
   };
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    /* quota / private mode */
-  }
+  writeJson(STORAGE_KEY, next);
   snapshotCache = next;
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
 }

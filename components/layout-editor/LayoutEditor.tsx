@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LayoutRow } from "@/types/layout";
+import type { LayoutPersistence } from "@/lib/persistence/types";
 import { useLayoutEditorStore } from "@/stores/layout-editor-store";
 import {
   getLayoutEditorPanelPrefsServerSnapshot,
@@ -10,7 +11,10 @@ import {
   patchLayoutEditorPanelPrefs,
   subscribeLayoutEditorPanelPrefs,
 } from "@/lib/layout-editor-panel-prefs";
+import { EditorNotices } from "./EditorNotices";
 import { TopToolbar } from "./TopToolbar";
+import { useEditorShortcuts } from "./use-editor-shortcuts";
+import { useLayoutSaver } from "./use-layout-saver";
 import { ObjectPalette } from "./ObjectPalette";
 import { CanvasWorkspace } from "./CanvasWorkspace";
 import { LayoutBallroom3D } from "./ballroom-3d/LayoutBallroom3D";
@@ -22,14 +26,28 @@ import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Box, Camera, Library, SlidersHorizontal } from "lucide-react";
 
-interface LayoutEditorProps {
+export interface LayoutEditorProps {
   initialRow: LayoutRow;
-  /** When false, saves omit `venue_setting` (DB column not present yet). */
-  persistVenueSetting: boolean;
+  /** Stored items that could not be read. See `parseLayoutJson`. */
+  droppedCount?: number;
+  /** Must be a stable reference: saving, autosave and drafts restart when it changes. */
+  persistence: LayoutPersistence;
+  onSaved?: () => void;
+  /** Where the back link in the toolbar goes. */
+  exit: { href: string; label: string };
+  /** Shown above the canvas, for example the demo explanation. */
+  banner?: ReactNode;
 }
 
-export function LayoutEditor({ initialRow, persistVenueSetting }: LayoutEditorProps) {
-  const hydrateFromRow = useLayoutEditorStore((s) => s.hydrateFromRow);
+export function LayoutEditor({
+  initialRow,
+  droppedCount = 0,
+  persistence,
+  onSaved,
+  exit,
+  banner,
+}: LayoutEditorProps) {
+  const saver = useLayoutSaver(initialRow, droppedCount, persistence, onSaved);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [propsOpen, setPropsOpen] = useState(false);
   const editorDisplayMode = useLayoutEditorStore((s) => s.editorDisplayMode);
@@ -40,68 +58,11 @@ export function LayoutEditor({ initialRow, persistVenueSetting }: LayoutEditorPr
     getLayoutEditorPanelPrefsServerSnapshot,
   );
 
-  useLayoutEffect(() => {
-    useLayoutEditorStore.setState({ persistVenueSettingToDb: persistVenueSetting });
-  }, [persistVenueSetting]);
-
   useEffect(() => {
     markLayoutEditorPanelPrefsHydrated();
   }, []);
 
-  useEffect(() => {
-    hydrateFromRow(initialRow);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only reset store when switching layouts (id)
-  }, [hydrateFromRow, initialRow.id]);
-
-  useEffect(() => {
-    const isFormField = (t: EventTarget | null) => {
-      if (!(t instanceof HTMLElement)) return false;
-      if (t.isContentEditable) return true;
-      const tag = t.tagName;
-      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-    };
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (isFormField(e.target)) return;
-
-      const mod = e.metaKey || e.ctrlKey;
-      const key = e.key.toLowerCase();
-
-      if (mod && key === "z" && !e.shiftKey) {
-        e.preventDefault();
-        useLayoutEditorStore.getState().undo();
-        return;
-      }
-      if (mod && (key === "y" || (key === "z" && e.shiftKey))) {
-        e.preventDefault();
-        useLayoutEditorStore.getState().redo();
-        return;
-      }
-      if (mod && key === "c") {
-        e.preventDefault();
-        useLayoutEditorStore.getState().copySelection();
-        return;
-      }
-      if (mod && key === "v") {
-        e.preventDefault();
-        void useLayoutEditorStore.getState().pasteClipboard();
-        return;
-      }
-      if (key === "escape") {
-        useLayoutEditorStore.getState().clearSelection();
-        return;
-      }
-      if (key === "backspace" || key === "delete") {
-        e.preventDefault();
-        useLayoutEditorStore.getState().deleteSelection();
-        return;
-      }
-    };
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useEditorShortcuts();
 
   const fab = (side: "left" | "right") =>
     cn(
@@ -112,7 +73,9 @@ export function LayoutEditor({ initialRow, persistVenueSetting }: LayoutEditorPr
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#f6f2ea]">
-      <TopToolbar />
+      <TopToolbar saver={saver} exit={exit} savesVenueSetting={persistence.savesVenueSetting} />
+      {banner}
+      <EditorNotices />
       {/* Sheets must not be flex siblings of the canvas row — Dialog Root can break horizontal layout */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative flex min-h-0 min-w-0 flex-1 gap-2 p-2 sm:p-3 lg:gap-3 lg:p-4">
@@ -167,7 +130,11 @@ export function LayoutEditor({ initialRow, persistVenueSetting }: LayoutEditorPr
               <SheetTitle>{is3D ? "3D controls" : "Venue library"}</SheetTitle>
             </SheetHeader>
             <div className="p-3">
-              {is3D ? <Ballroom3DLeftPanel /> : <ObjectPalette variant="sheet" />}
+              {is3D ? (
+                <Ballroom3DLeftPanel />
+              ) : (
+                <ObjectPalette variant="sheet" onAdded={() => setPaletteOpen(false)} />
+              )}
             </div>
           </SheetContent>
         </Sheet>
