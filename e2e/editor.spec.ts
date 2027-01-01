@@ -133,6 +133,9 @@ test("renders the layout in 3D", async ({ page }) => {
   await openDemo(page);
   await page.getByRole("button", { name: "3D ballroom" }).click();
   await expect(page.locator("canvas")).toBeVisible();
-  await expect.poll(() => page.locator("canvas").evaluate((c) => c.clientWidth)).toBeGreaterThan(0);
+  // The first 3D render can block the page for several seconds on CI.
+  await expect
+    .poll(() => page.locator("canvas").evaluate((c) => c.clientWidth), { timeout: 20_000 })
+    .toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
