@@ -62,7 +62,6 @@ export function createDemoSnapshot(): LayoutSnapshot {
         place("dance_floor", CENTER_X, 420, { width: 560, height: 260 }),
         place("plant_decor", 540, 60, { width: 48, height: 48 }),
         place("plant_decor", 1180, 60, { width: 48, height: 48 }),
-        place("lounge_sofa", 560, 300),
         place("photo_booth", 1160, 300, { width: 120 }),
         ...tables,
         place("entrance", CENTER_X, 1040, { width: 120 }),
