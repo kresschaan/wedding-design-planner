@@ -1,180 +1,154 @@
 # Wedding Design Planner
 
-Production-style MVP for planning **wedding and event seating** and **2D venue layouts**—cream-and-gold editor tuned for garden estates, cool-climate ballrooms, and mountain-resort receptions.
+A browser editor for wedding and event floor plans. You drag tables, stages and decor onto a canvas, seat guests around each table, and walk through the same plan in 3D. Plans are stored per
+account in Supabase, protected by Postgres Row Level Security.
+
+To try it without an account or any setup, run the app and open `/demo`. The demo uses fictional
+guests and saves only in your browser.
+
+![Floor plan editor with a fictional reception, the object library and the guest panel](docs/images/editor-2d.jpg)
+
+![The same plan in the 3D preview](docs/images/preview-3d.jpg)
 
 ## Features
 
-- **Supabase auth** — email/password sign-up and sign-in; protected dashboard and layout routes; **forgot password** with email reset and optional **Cloudflare Turnstile** on the reset request.
-- **Dashboard** — list layouts with last updated time; create with **venue setting** (ballroom, church, or outdoor/garden), **adjustable page size**, optional **starter template** per venue, duplicate, and delete.
-- **Layout editor** — drag objects from the library onto the canvas, move and resize, rotate, duplicate/delete selection, **zoom**, **grid** and **snap-to-grid**, **auto-save** every **10 minutes** when there are unsaved changes (keeps Supabase writes light on the free tier), plus **Save now**, unsaved indicator.
-- **Guest support** — for tables and similar objects: seat count, guest names (one per line), notes.
-- **Row Level Security** — each user only sees and mutates their own `layouts` rows.
+- **Floor plan editor**: drag, resize, rotate, group, lock, copy, paste and duplicate, with grid
+  snapping, zoom and 50 steps of undo.
+- **Seating**: seat counts and guest names per table, chair rings that follow their table, and seat
+  slots that loose chairs snap into.
+- **3D preview**: orbit or first-person view of the same data, styled for a ballroom, a church or a
+  garden.
+- **Keyboard and touch**: items can be added, selected, moved and deleted without a mouse.
+- **Protected edits**: manual save, autosave, a local draft of unsaved work, and a warning when the
+  layout was changed in another tab.
+- **Accounts**: email and password sign-up, confirmation and password reset, with Cloudflare Turnstile
+  on the reset form.
 
-## Tech stack
+## Stack
 
-Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · ShadCN UI (Base UI) · Supabase (Auth + Postgres) · Zustand · React Hook Form + Zod · Sonner · Vercel-ready.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Base UI components in the shadcn style,
+Zustand, Zod, React Hook Form, three.js with React Three Fiber, Supabase (Auth and Postgres), Vitest
+and Playwright.
 
-## Getting started
+## Architecture
 
-### 1. Install
-
-```bash
-npm install
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI["Editor components<br/>2D canvas, panels, 3D scene"] <--> Store["Zustand store<br/>document, selection, undo"]
+    Store --> Saver["Layout saver<br/>one request at a time"]
+    Store --> Draft["Draft in localStorage"]
+    Saver --> Port{{"LayoutPersistence"}}
+    Port -->|/layouts/:id| SB["Supabase adapter"]
+    Port -->|/demo| LS["localStorage adapter"]
+  end
+  Server["Next.js server<br/>pages and server actions"] --> DB[("Postgres with RLS")]
+  SB --> DB
 ```
 
-### 2. Supabase project
+| Path                                     | Role                                                                  |
+| ---------------------------------------- | --------------------------------------------------------------------- |
+| `app/`                                   | Routes, server actions for creating, duplicating and deleting layouts |
+| `proxy.ts`, `lib/supabase/`              | Session refresh, redirects for signed-out users, Supabase clients     |
+| `stores/layout-editor-store.ts`          | Editor state and every document mutation                              |
+| `lib/layout-saver.ts`, `lib/persistence` | Save ordering, conflicts, and the two storage adapters                |
+| `lib/layout-json.ts`                     | Schema and limits for stored layouts                                  |
+| `lib/chair-*`, `lib/table-*`             | Seating geometry, free of React                                       |
+| `components/layout-editor/`              | 2D editor; `ballroom-3d/` holds the 3D scene                          |
+| `supabase/migrations/`                   | Tables, policies, triggers                                            |
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. Apply the database schema using **one** of these:
+### Access control
 
-   **A — SQL Editor (simplest)**  
-   Dashboard → **SQL Editor** → **New query** → paste the full contents of  
-   `supabase/migrations/` **in order** (e.g. `20250527000000_init.sql` then `20250529130000_layout_venue_setting.sql`) → **Run**.
+The browser talks to Supabase with the publishable key, so the database is what keeps accounts apart.
+Row Level Security is enabled on `profiles` and `layouts`. Each policy compares `auth.uid()` with the
+owner column, for reading as well as for writing (`using` and `with check`), so a user can neither read
+another user's rows nor assign a row to someone else. `proxy.ts` only redirects signed-out visitors for
+convenience. Pages and server actions check the session again themselves.
 
-   **B — From your machine (`npm run db:apply`)**
-   1. In Supabase: **Connect** → copy the **Postgres URI** under **Session pooler** (IPv4-friendly).  
-      Avoid **Direct connection** (`db.*.supabase.co`) on networks without IPv6 — you may see `no route to host`.
-   2. Add to **`.env.local`** (gitignored), not only API keys:
+### Decisions
 
-      ```bash
-      DATABASE_URL=postgresql://postgres...
-      ```
+- **The whole plan is one JSON document.** The editor always loads and saves the full plan, and nothing
+  queries single objects, so a table per object would add joins without a benefit. The cost is that two
+  people cannot edit one plan at the same time.
+- **Saves are conditional on `updated_at`.** If another tab saved first, the update matches no row and
+  the user decides what to do. Autosave never overwrites a newer version.
+- **Undo keeps references, not copies.** Documents are never changed in place, so 50 undo steps share
+  all objects that did not change.
+- **Stored JSON is validated on load.** Damaged items are dropped and reported, and autosave stays off
+  until the user saves. A document that cannot be read at all is never opened as an empty canvas.
+- **The demo is the real editor.** Only the storage adapter differs, so the browser tests cover the
+  production code path up to that interface.
 
-   3. From the project root (applies every `*.sql` in `supabase/migrations/` in sorted order):
+## Run locally
 
-      ```bash
-      npm run db:apply
-      ```
-
-      This uses **`psql`** when installed (recommended): migration files contain many statements, and  
-      `npx supabase db query -f` cannot run them (Postgres error _multiple commands into a prepared statement_).  
-      If `psql` is missing, the script falls back to the CLI and may fail — install `psql` (`brew install libpq` on macOS) or use the SQL Editor.
-
-   The **publishable / anon** keys are for the **Data API** only; they **cannot** create tables or run arbitrary SQL migrations. **`@supabase/supabase-js`** uses those keys — same limitation. You need the **database connection string** (or the SQL Editor) for migrations.
-
-   > I can’t run this against your project from chat without your DB password. After you add `DATABASE_URL` locally, `npm run db:apply` runs entirely on your machine.
-
-3. **Auth URL configuration** (Authentication → URL configuration): add your local and production site URLs (e.g. `http://localhost:3003`, `https://your-app.vercel.app`).
-
-4. **Password reset redirect** — add these to **Redirect URLs** (same Auth settings section):
-
-   - `http://localhost:3003/auth/confirm`
-   - `https://your-production-domain/auth/confirm`
-
-   The app sends users through `/auth/confirm` (session exchange) then to `/auth/update-password`. That route accepts **either** Supabase’s default **PKCE** redirect (`?code=…`, same browser where you requested the reset — cookies must be present) **or** a **token hash** link from a customized template (`?token_hash=…&type=recovery`, works on another device). If reset links land on an error page, confirm redirect URLs and see the [password reset guide](https://supabase.com/docs/guides/auth/passwords#forgot-password).
-
-   **Sign-up confirmation** emails use the same `/auth/confirm` route with `next=/dashboard` (set in code). Use the same redirect URL allow list as above (match your dev port, e.g. `http://localhost:3003/auth/confirm`).
-
-5. **Email template (hosted projects)** — under **Authentication** → **Emails** → **Reset password**, ensure the message uses Supabase’s confirmation URL so the link hits your `/auth/confirm` route with `token_hash` and `type=recovery` (see the same passwords guide).
-
-> If your Postgres version errors on `execute function` in triggers, try `execute procedure` instead for `handle_new_user` and `set_updated_at`.
-
-### 3. Environment variables
-
-Copy `.env.example` to `.env.local` and set:
-
-| Variable                               | Description                                                                                                                                                                                                                                  |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Project URL (Dashboard → **Project Settings** → **Data API** or **API**).                                                                                                                                                                    |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **Publishable** key (`sb_publishable_…`) — recommended; same role as the old anon key.                                                                                                                                                       |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY`        | _(Optional)_ Legacy **anon** JWT only if your project has not migrated to publishable keys yet.                                                                                                                                              |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | _(Recommended production)_ [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) **site** key — shown on the forgot-password page.                                                                                            |
-| `TURNSTILE_SECRET_KEY`                 | Turnstile **secret** key — server-only; used to verify the widget token before calling Supabase. In `NODE_ENV=development`, if both Turnstile vars are empty, the app uses Cloudflare’s public test keys so local reset works without setup. |
-| `DATABASE_URL`                         | _(Optional, local only)_ Postgres URI from **Connect** — used by `npm run db:apply` to run SQL migrations. Never commit; do not add to Vercel unless you have a dedicated migration path.                                                    |
-
-This app only uses the **publishable** (or legacy anon) key in the browser and in cookie-based SSR — so **Row Level Security** still applies. **Do not** put **secret** keys (`sb_secret_…`) or **service_role** JWTs in `NEXT_PUBLIC_*` or client bundles; they bypass RLS.
-
-Never commit `.env.local`.
-
-### Auth troubleshooting (signup / login / email limits)
-
-- **Users are not in `public` tables by default.** Registered users appear under **Supabase Dashboard → Authentication → Users**, not only in the SQL **Table Editor** for `public.*`. The `profiles` row is created by a trigger **when** `auth.users` gets a real insert.
-- **Response with `identities: []`:** The signup form treats this as **email already registered** (Supabase anti-enumeration) and shows a field error — use **Sign in** or **Forgot password**. With **Confirm email** off, you may instead get an explicit API error, which is handled the same way.
-- **“Email not confirmed” on login:** Confirm the address from the email link, use **Resend confirmation email** on the login page, or (for local testing) open the user in the dashboard and confirm manually / temporarily disable **Confirm email** under Authentication providers.
-- **`fetch failed` / `[middleware] Supabase getUser` in the terminal:** Next.js **Edge** (see `proxy.ts`) cannot reach `http://127.0.0.1:54321` or `http://localhost:54321` — that “localhost” is not your Mac. Use your **hosted** `https://*.supabase.co` URL in `NEXT_PUBLIC_SUPABASE_URL` for this app, or rely on the built-in **cookie session** path when the URL is loopback (see `lib/supabase/middleware.ts`). For hosted projects, still verify the URL, keys, network/VPN, and that the project is not paused.
-
-### 4. Run locally
+Requires Node.js 24.
 
 ```bash
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3003](http://localhost:3003), sign up, then open **Dashboard** → **New layout**.
+Open <http://localhost:3003/demo>. Accounts need a Supabase project:
 
-### 5. Deploy to Vercel
+1. Create a project at [supabase.com](https://supabase.com) and copy `.env.example` to `.env.local`.
+2. Apply `supabase/migrations/` in order, either by pasting each file into the SQL Editor or with
+   `npm run db:apply`. The script needs `psql` and `DATABASE_URL` (use the Session pooler URI). It shows
+   the target and asks before it changes anything.
+3. Under Authentication → URL configuration, add your site URL and
+   `http://localhost:3003/auth/confirm` (plus the same path on your production domain) to the redirect
+   URLs. Sign-up confirmation and password reset both return through that route.
 
-1. Push this repo to GitHub and import the project in Vercel.
-2. Add the same `NEXT_PUBLIC_*` environment variables in the Vercel project settings, including **Turnstile** keys for production (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`).
-3. Redeploy after changing env vars.
+| Variable                               | Required            | Purpose                                                        |
+| -------------------------------------- | ------------------- | -------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | for accounts        | Project URL                                                    |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | for accounts        | Publishable key. Never put a secret or `service_role` key here |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`        | no                  | Older projects without publishable keys                        |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | in production       | Turnstile widget on the forgot-password page                   |
+| `TURNSTILE_SECRET_KEY`                 | in production       | Server-side check of the Turnstile token                       |
+| `DATABASE_URL`                         | for `db:apply` only | Postgres connection, local use only                            |
 
-Ensure Supabase auth redirect URLs include your Vercel domain.
+In development, empty Turnstile variables fall back to Cloudflare's public test keys.
 
-## Project layout
+<details>
+<summary>Auth troubleshooting</summary>
 
-| Path                            | Role                                                                                                            |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `app/`                          | Routes: home, login, signup, forgot-password, dashboard, `layouts/[id]` editor, `auth/confirm`, update-password |
-| `app/forgot-password/`          | Request password reset (Turnstile + server action)                                                              |
-| `app/auth/confirm`              | Email link handler (`token_hash` → session cookies)                                                             |
-| `app/auth/update-password`      | Set new password after recovery link                                                                            |
-| `components/layout-editor/`     | Canvas, palette, properties, toolbar                                                                            |
-| `components/dashboard/`         | Dashboard grid, new layout dialog                                                                               |
-| `components/auth/`              | Login, signup, forgot-password, update-password forms, logout                                                   |
-| `lib/supabase/`                 | Browser + server clients, session refresh in `proxy.ts` (Edge)                                                  |
-| `stores/layout-editor-store.ts` | Editor UI state                                                                                                 |
-| `types/layout.ts`               | Canvas object types and layout row shape                                                                        |
-| `supabase/migrations/`          | SQL for schema + RLS                                                                                            |
-| `data/bcc-sample-layout.json`   | Short sample JSON (subset of the in-app template)                                                               |
+- Registered users are listed under Authentication → Users, not in the `public` tables.
+- "Email not confirmed": use the emailed link or the resend button on the login page.
+- Reset link ends on an error page: check the redirect URLs. The default link must be opened in the
+  browser that requested it. To support other devices, use a `token_hash` link in the
+  [email template](https://supabase.com/docs/guides/auth/passwords).
+- `fetch failed` from the proxy with a local Supabase URL: the proxy falls back to the session cookie
+  for its redirects. Pages still verify the user.
 
-## Layout JSON shape
+</details>
 
-`layouts.layout_json` stores:
+## Scripts and tests
 
-```json
-{
-  "version": 1,
-  "objects": [
-    {
-      "id": "uuid",
-      "type": "round_table",
-      "x": 120,
-      "y": 80,
-      "width": 88,
-      "height": 88,
-      "rotation": 0,
-      "label": "Table 1",
-      "color": "#f4f1ea",
-      "meta": { "seatCount": 8, "guestNames": [], "notes": "" }
-    },
-    {
-      "id": "uuid",
-      "type": "chair",
-      "x": 200,
-      "y": 100,
-      "width": 28,
-      "height": 28,
-      "rotation": 0,
-      "label": "",
-      "color": "#c4a574",
-      "meta": { "guestName": "Alex Kim" }
-    }
-  ]
-}
-```
+| Command                             | What it does                                                        |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `npm run dev`                       | Development server on port 3003                                     |
+| `npm run build`, `npm start`        | Production build and server                                         |
+| `npm run lint`, `npm run typecheck` | ESLint without warnings, TypeScript                                 |
+| `npm run format:check`              | Prettier                                                            |
+| `npm test`                          | Unit tests: store, undo, saving, validation, seating, redirects     |
+| `npm run test:e2e`                  | Playwright against the demo. Needs `npm run build` first and Chrome |
 
-The **sample reception** template is generated in `lib/sample-layout.ts` (`getBccSampleLayoutObjects` / `bccSampleDocument`) when you tick “Include sample…” on new layout.
+CI runs all of them on every pull request.
 
-## Note on `wedding_planner` vs `layouts`
+## Known limitations
 
-This app uses a Postgres table named **`layouts`**. If you previously created a different table (e.g. from another experiment), either migrate data into `layouts` or adjust the code and policies to match your table name.
+- One editor at a time. Conflicts are detected, not merged.
+- The Row Level Security policies have no automated tests. That would need a local Supabase instance.
+- The password-reset limit is counted in memory per server instance, and the reset email itself is
+  requested from the browser. The effective protection is Supabase's own email rate limit.
+- Text in the editor is not translated, and dragging on a phone works but the layout is meant for larger
+  screens.
+- The 3D view loads a reflection map from a public CDN. Without it the scene still renders, with flatter
+  lighting.
 
-## Scripts
+## Credits and license
 
-- `npm run dev` — development server
-- `npm run build` — production build
-- `npm run start` — start production server
-- `npm run lint` — ESLint
+3D furniture sources and licenses are listed in [public/models/README.md](public/models/README.md). The
+leather sofa is CC BY 4.0 and is credited in the 3D view.
 
-## License
-
-Private / personal use for the wedding project—adjust as you like.
+Private / personal use for the wedding project.
