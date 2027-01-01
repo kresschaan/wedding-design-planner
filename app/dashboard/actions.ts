@@ -31,14 +31,8 @@ export async function createLayoutAction(formData: FormData) {
   const hRaw = Number(formData.get("canvasHeight"));
   const def = VENUE_DEFAULT_CANVAS[venueSetting];
 
-  const canvasWidth = clampCanvasDimension(
-    Number.isFinite(wRaw) ? wRaw : def.width,
-    def.width,
-  );
-  const canvasHeight = clampCanvasDimension(
-    Number.isFinite(hRaw) ? hRaw : def.height,
-    def.height,
-  );
+  const canvasWidth = clampCanvasDimension(Number.isFinite(wRaw) ? wRaw : def.width, def.width);
+  const canvasHeight = clampCanvasDimension(Number.isFinite(hRaw) ? hRaw : def.height, def.height);
 
   if (!name) {
     return { error: "Name is required" as const };
@@ -61,7 +55,7 @@ export async function createLayoutAction(formData: FormData) {
   const { data, error } = await supabase.from("layouts").insert(insertRow).select("id").single();
 
   if (error || !data) {
-    return { error: error?.message ?? "Could not create layout" as const };
+    return { error: error?.message ?? ("Could not create layout" as const) };
   }
 
   revalidatePath("/dashboard");
@@ -84,7 +78,7 @@ export async function duplicateLayoutAction(layoutId: string) {
     .single();
 
   if (fetchError || !row) {
-    return { error: fetchError?.message ?? "Layout not found" as const };
+    return { error: fetchError?.message ?? ("Layout not found" as const) };
   }
 
   const doc = (row.layout_json ?? emptyLayoutDocument()) as LayoutJsonDocument;
@@ -106,7 +100,7 @@ export async function duplicateLayoutAction(layoutId: string) {
   const { data, error } = await supabase.from("layouts").insert(insertRow).select("id").single();
 
   if (error || !data) {
-    return { error: error?.message ?? "Duplicate failed" as const };
+    return { error: error?.message ?? ("Duplicate failed" as const) };
   }
 
   revalidatePath("/dashboard");

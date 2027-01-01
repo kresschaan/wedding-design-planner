@@ -33,7 +33,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${heading.variable} ${sans.variable} ${mono.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${heading.variable} ${sans.variable} ${mono.variable}`}
+    >
       <body className="min-h-[100dvh] bg-background font-sans text-foreground antialiased">
         <ThemeProvider>
           {children}

@@ -73,10 +73,7 @@ export function NewLayoutDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        type="button"
-        className={cn(buttonVariants({ variant: "default" }))}
-      >
+      <DialogTrigger type="button" className={cn(buttonVariants({ variant: "default" }))}>
         New layout
       </DialogTrigger>
       <DialogContent className="max-h-[min(92dvh,720px)] overflow-y-auto sm:max-w-lg">

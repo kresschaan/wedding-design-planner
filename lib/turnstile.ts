@@ -16,8 +16,7 @@ export function getTurnstileSecretKey(): string | undefined {
 }
 
 export type TurnstileVerifyResult =
-  | { success: true }
-  | { success: false; error: "missing_secret" | "network" | "invalid_token" };
+  { success: true } | { success: false; error: "missing_secret" | "network" | "invalid_token" };
 
 export async function verifyTurnstileToken(
   token: string | undefined,

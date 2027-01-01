@@ -1,9 +1,6 @@
 import type { CanvasObject } from "@/types/layout";
 import { isTableLikeType } from "@/types/layout";
-import {
-  minTableCenterDistancePx,
-  tableChairEnvelopeRadiusPx,
-} from "@/lib/reception-table-grid";
+import { minTableCenterDistancePx, tableChairEnvelopeRadiusPx } from "@/lib/reception-table-grid";
 
 export { minTableCenterDistancePx, tableChairEnvelopeRadiusPx };
 

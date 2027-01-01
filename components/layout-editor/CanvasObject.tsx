@@ -86,14 +86,46 @@ interface CanvasObjectProps {
 }
 
 const RESIZE_EDGES: { edge: ResizeEdge; className: string; cursor: string }[] = [
-  { edge: "nw", className: "left-0 top-0 -translate-x-1/2 -translate-y-1/2", cursor: "cursor-nwse-resize" },
-  { edge: "n", className: "left-1/2 top-0 -translate-x-1/2 -translate-y-1/2", cursor: "cursor-ns-resize" },
-  { edge: "ne", className: "right-0 top-0 translate-x-1/2 -translate-y-1/2", cursor: "cursor-nesw-resize" },
-  { edge: "e", className: "right-0 top-1/2 translate-x-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
-  { edge: "se", className: "right-0 bottom-0 translate-x-1/2 translate-y-1/2", cursor: "cursor-nwse-resize" },
-  { edge: "s", className: "left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2", cursor: "cursor-ns-resize" },
-  { edge: "sw", className: "left-0 bottom-0 -translate-x-1/2 translate-y-1/2", cursor: "cursor-nesw-resize" },
-  { edge: "w", className: "left-0 top-1/2 -translate-x-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+  {
+    edge: "nw",
+    className: "left-0 top-0 -translate-x-1/2 -translate-y-1/2",
+    cursor: "cursor-nwse-resize",
+  },
+  {
+    edge: "n",
+    className: "left-1/2 top-0 -translate-x-1/2 -translate-y-1/2",
+    cursor: "cursor-ns-resize",
+  },
+  {
+    edge: "ne",
+    className: "right-0 top-0 translate-x-1/2 -translate-y-1/2",
+    cursor: "cursor-nesw-resize",
+  },
+  {
+    edge: "e",
+    className: "right-0 top-1/2 translate-x-1/2 -translate-y-1/2",
+    cursor: "cursor-ew-resize",
+  },
+  {
+    edge: "se",
+    className: "right-0 bottom-0 translate-x-1/2 translate-y-1/2",
+    cursor: "cursor-nwse-resize",
+  },
+  {
+    edge: "s",
+    className: "left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2",
+    cursor: "cursor-ns-resize",
+  },
+  {
+    edge: "sw",
+    className: "left-0 bottom-0 -translate-x-1/2 translate-y-1/2",
+    cursor: "cursor-nesw-resize",
+  },
+  {
+    edge: "w",
+    className: "left-0 top-1/2 -translate-x-1/2 -translate-y-1/2",
+    cursor: "cursor-ew-resize",
+  },
 ];
 
 function ObjectResizeHandles({
@@ -136,11 +168,7 @@ const selectedRing = cn(
 
 function TopDownChair({ accent }: { accent: string }) {
   return (
-    <svg
-      viewBox="0 0 48 48"
-      className="pointer-events-none h-[78%] w-[78%]"
-      aria-hidden
-    >
+    <svg viewBox="0 0 48 48" className="pointer-events-none h-[78%] w-[78%]" aria-hidden>
       <ellipse cx="24" cy="17" rx="11" ry="10" fill="#fcd4a4" stroke="#172554" strokeWidth="2" />
       <path
         d="M10 30c0-6 6-10 14-10s14 4 14 10v6H10v-6z"
@@ -164,7 +192,16 @@ function MiniTree() {
         strokeWidth="2.2"
         strokeLinejoin="round"
       />
-      <rect x="17" y="32" width="6" height="12" rx="1" fill="#78350f" stroke="#422006" strokeWidth="1.5" />
+      <rect
+        x="17"
+        y="32"
+        width="6"
+        height="12"
+        rx="1"
+        fill="#78350f"
+        stroke="#422006"
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
@@ -219,8 +256,22 @@ function IconFlowerStand() {
 function IconGift() {
   return (
     <svg width="100%" height="100%" viewBox="0 0 32 32" aria-hidden>
-      <rect x="4" y="12" width="24" height="16" rx="2" fill="#fda4af" stroke="#172554" strokeWidth="2" />
-      <path d="M16 12V6h6a3 3 0 010 6H16zm0 0H10a3 3 0 110 6h6V12z" fill="#fb7185" stroke="#172554" strokeWidth="2" />
+      <rect
+        x="4"
+        y="12"
+        width="24"
+        height="16"
+        rx="2"
+        fill="#fda4af"
+        stroke="#172554"
+        strokeWidth="2"
+      />
+      <path
+        d="M16 12V6h6a3 3 0 010 6H16zm0 0H10a3 3 0 110 6h6V12z"
+        fill="#fb7185"
+        stroke="#172554"
+        strokeWidth="2"
+      />
       <path d="M16 6v20" stroke="#172554" strokeWidth="2" />
     </svg>
   );
@@ -229,9 +280,36 @@ function IconGift() {
 function IconCake() {
   return (
     <svg viewBox="0 0 32 32" className="h-[70%] w-[70%]" aria-hidden>
-      <rect x="6" y="18" width="20" height="10" rx="2" fill="#fef3c7" stroke="#1e293b" strokeWidth="1.5" />
-      <rect x="9" y="12" width="14" height="8" rx="1.5" fill="#fce7f3" stroke="#1e293b" strokeWidth="1.5" />
-      <rect x="12" y="6" width="8" height="8" rx="1" fill="#fff7ed" stroke="#1e293b" strokeWidth="1.5" />
+      <rect
+        x="6"
+        y="18"
+        width="20"
+        height="10"
+        rx="2"
+        fill="#fef3c7"
+        stroke="#1e293b"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="9"
+        y="12"
+        width="14"
+        height="8"
+        rx="1.5"
+        fill="#fce7f3"
+        stroke="#1e293b"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="12"
+        y="6"
+        width="8"
+        height="8"
+        rx="1"
+        fill="#fff7ed"
+        stroke="#1e293b"
+        strokeWidth="1.5"
+      />
       <circle cx="16" cy="5" r="2.5" fill="#f472b6" stroke="#1e293b" strokeWidth="1.2" />
     </svg>
   );
@@ -240,7 +318,16 @@ function IconCake() {
 function IconSpeaker() {
   return (
     <svg viewBox="0 0 32 32" className="h-[72%] w-[72%]" aria-hidden>
-      <rect x="8" y="6" width="16" height="20" rx="3" fill="#334155" stroke="#0f172a" strokeWidth="1.5" />
+      <rect
+        x="8"
+        y="6"
+        width="16"
+        height="20"
+        rx="3"
+        fill="#334155"
+        stroke="#0f172a"
+        strokeWidth="1.5"
+      />
       <circle cx="16" cy="14" r="5" fill="#64748b" stroke="#0f172a" strokeWidth="1.2" />
       <circle cx="16" cy="14" r="2" fill="#cbd5e1" />
       <rect x="12" y="22" width="8" height="2" rx="1" fill="#94a3b8" />
@@ -251,7 +338,16 @@ function IconSpeaker() {
 function IconScreen() {
   return (
     <svg viewBox="0 0 40 20" className="h-[55%] w-[80%]" aria-hidden>
-      <rect x="2" y="3" width="36" height="12" rx="1.5" fill="#e2e8f0" stroke="#1e293b" strokeWidth="1.5" />
+      <rect
+        x="2"
+        y="3"
+        width="36"
+        height="12"
+        rx="1.5"
+        fill="#e2e8f0"
+        stroke="#1e293b"
+        strokeWidth="1.5"
+      />
       <path d="M20 15v4M14 19h12" stroke="#1e293b" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
@@ -261,14 +357,18 @@ function IconDoor({ tone }: { tone: "in" | "out" }) {
   const fill = tone === "in" ? "#34d399" : "#fbbf24";
   return (
     <svg viewBox="0 0 36 40" className="h-[70%] w-[60%]" aria-hidden>
-      <rect x="6" y="4" width="24" height="32" rx="2" fill={fill} stroke="#1e293b" strokeWidth="1.8" />
-      <circle cx="26" cy="22" r="2" fill="#1e293b" />
-      <path
-        d="M10 10 L10 30"
+      <rect
+        x="6"
+        y="4"
+        width="24"
+        height="32"
+        rx="2"
+        fill={fill}
         stroke="#1e293b"
-        strokeWidth="1.2"
-        opacity="0.35"
+        strokeWidth="1.8"
       />
+      <circle cx="26" cy="22" r="2" fill="#1e293b" />
+      <path d="M10 10 L10 30" stroke="#1e293b" strokeWidth="1.2" opacity="0.35" />
     </svg>
   );
 }
@@ -282,7 +382,16 @@ function IconSofa() {
         stroke="#1e293b"
         strokeWidth="1.8"
       />
-      <rect x="6" y="8" width="36" height="8" rx="2" fill="#c4b5fd" stroke="#1e293b" strokeWidth="1.5" />
+      <rect
+        x="6"
+        y="8"
+        width="36"
+        height="8"
+        rx="2"
+        fill="#c4b5fd"
+        stroke="#1e293b"
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
@@ -290,9 +399,36 @@ function IconSofa() {
 function IconBar() {
   return (
     <svg viewBox="0 0 40 32" className="h-[70%] w-[70%]" aria-hidden>
-      <rect x="4" y="10" width="32" height="16" rx="2" fill="#fde68a" stroke="#1e293b" strokeWidth="1.5" />
-      <rect x="10" y="4" width="6" height="14" rx="1" fill="#38bdf8" stroke="#1e293b" strokeWidth="1.2" />
-      <rect x="22" y="4" width="6" height="14" rx="1" fill="#f472b6" stroke="#1e293b" strokeWidth="1.2" />
+      <rect
+        x="4"
+        y="10"
+        width="32"
+        height="16"
+        rx="2"
+        fill="#fde68a"
+        stroke="#1e293b"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="10"
+        y="4"
+        width="6"
+        height="14"
+        rx="1"
+        fill="#38bdf8"
+        stroke="#1e293b"
+        strokeWidth="1.2"
+      />
+      <rect
+        x="22"
+        y="4"
+        width="6"
+        height="14"
+        rx="1"
+        fill="#f472b6"
+        stroke="#1e293b"
+        strokeWidth="1.2"
+      />
     </svg>
   );
 }
@@ -300,7 +436,16 @@ function IconBar() {
 function IconBooth() {
   return (
     <svg viewBox="0 0 36 36" className="h-[75%] w-[75%]" aria-hidden>
-      <rect x="6" y="8" width="24" height="22" rx="3" fill="#c4b5fd" stroke="#1e293b" strokeWidth="1.6" />
+      <rect
+        x="6"
+        y="8"
+        width="24"
+        height="22"
+        rx="3"
+        fill="#c4b5fd"
+        stroke="#1e293b"
+        strokeWidth="1.6"
+      />
       <circle cx="18" cy="16" r="5" fill="#e9d5ff" stroke="#1e293b" strokeWidth="1.3" />
       <path d="M10 30h16" stroke="#1e293b" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
@@ -366,7 +511,9 @@ export function CanvasObjectView({
           {inner}
         </div>
         {opts?.slotOverlay ? (
-          <div className="pointer-events-none absolute inset-0 z-20 overflow-visible">{opts.slotOverlay}</div>
+          <div className="pointer-events-none absolute inset-0 z-20 overflow-visible">
+            {opts.slotOverlay}
+          </div>
         ) : null}
         {obj.meta.locked ? (
           <div
@@ -424,13 +571,9 @@ export function CanvasObjectView({
       );
 
     case "rectangular_table":
-      return wrap(
-        <></>,
-        `Rectangular table ${obj.label}`,
-        "rounded-2xl",
-        undefined,
-        { slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview, venueSetting) },
-      );
+      return wrap(<></>, `Rectangular table ${obj.label}`, "rounded-2xl", undefined, {
+        slotOverlay: tableChairSlotOverlay(obj, slotHighlight, chairSlotPreview, venueSetting),
+      });
 
     case "buffet_table":
     case "dessert_table":
@@ -615,11 +758,7 @@ export function CanvasObjectView({
     case "flower_stand":
       return wrap(
         <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-sky-50 to-emerald-50">
-          {obj.type === "flower_stand" ? (
-            <IconFlowerStand />
-          ) : (
-            <MiniTree />
-          )}
+          {obj.type === "flower_stand" ? <IconFlowerStand /> : <MiniTree />}
         </div>,
         `${obj.type === "flower_stand" ? "Flower stand" : "Plant decor"} ${obj.label}`,
         "rounded-2xl",
@@ -662,9 +801,30 @@ export function CanvasObjectView({
     case "church_pew":
       return wrap(
         <div className="relative h-full w-full overflow-hidden rounded-md border-2 border-[#422006] bg-gradient-to-b from-amber-100 via-amber-300 to-amber-700">
-          <svg viewBox="0 0 120 20" className="h-full w-full opacity-90" preserveAspectRatio="none" aria-hidden>
-            <line x1="6" y1="7" x2="114" y2="7" stroke="#422006" strokeWidth="1.4" strokeLinecap="round" />
-            <line x1="6" y1="13" x2="114" y2="13" stroke="#422006" strokeWidth="1.4" strokeLinecap="round" />
+          <svg
+            viewBox="0 0 120 20"
+            className="h-full w-full opacity-90"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
+            <line
+              x1="6"
+              y1="7"
+              x2="114"
+              y2="7"
+              stroke="#422006"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <line
+              x1="6"
+              y1="13"
+              x2="114"
+              y2="13"
+              stroke="#422006"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
           </svg>
         </div>,
         `Church pew ${obj.label}`,
@@ -674,9 +834,31 @@ export function CanvasObjectView({
     case "altar":
       return wrap(
         <div className="relative h-full w-full overflow-hidden rounded-md border-2 border-[#7a1f2b]/60 bg-linear-to-b from-stone-50 to-stone-200">
-          <svg viewBox="0 0 120 60" className="h-full w-full" preserveAspectRatio="none" aria-hidden>
-            <rect x="14" y="26" width="92" height="28" rx="2" fill="#f7f3ea" stroke="#7a1f2b" strokeWidth="1.6" />
-            <rect x="46" y="32" width="28" height="22" fill="#b7c3ad" stroke="#7a1f2b" strokeWidth="1" />
+          <svg
+            viewBox="0 0 120 60"
+            className="h-full w-full"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
+            <rect
+              x="14"
+              y="26"
+              width="92"
+              height="28"
+              rx="2"
+              fill="#f7f3ea"
+              stroke="#7a1f2b"
+              strokeWidth="1.6"
+            />
+            <rect
+              x="46"
+              y="32"
+              width="28"
+              height="22"
+              fill="#b7c3ad"
+              stroke="#7a1f2b"
+              strokeWidth="1"
+            />
             <line x1="60" y1="6" x2="60" y2="26" stroke="#caa15a" strokeWidth="2.4" />
             <line x1="52" y1="12" x2="68" y2="12" stroke="#caa15a" strokeWidth="2.4" />
           </svg>
@@ -693,7 +875,10 @@ export function CanvasObjectView({
             style={{ clipPath: "polygon(50% 0%, 100% 100%, 0% 100%)" }}
             aria-hidden
           />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 top-[22%] border-t-2 border-amber-900/35" aria-hidden />
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 top-[22%] border-t-2 border-amber-900/35"
+            aria-hidden
+          />
         </div>,
         `Tent ${obj.label}`,
         "rounded-xl",
@@ -702,10 +887,21 @@ export function CanvasObjectView({
     case "garden_arbor":
       return wrap(
         <div className="relative h-full w-full overflow-hidden rounded-lg border-2 border-green-900/35 bg-gradient-to-b from-lime-50 to-emerald-200">
-          <svg viewBox="0 0 100 72" className="h-full w-full" preserveAspectRatio="none" aria-hidden>
+          <svg
+            viewBox="0 0 100 72"
+            className="h-full w-full"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
             <rect x="10" y="18" width="9" height="52" rx="1" fill="#365314" />
             <rect x="81" y="18" width="9" height="52" rx="1" fill="#365314" />
-            <path d="M6 22 Q50 4 94 22" fill="none" stroke="#166534" strokeWidth="3.2" strokeLinecap="round" />
+            <path
+              d="M6 22 Q50 4 94 22"
+              fill="none"
+              stroke="#166534"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
             <path d="M12 24 L88 24" stroke="#15803d" strokeWidth="2.2" strokeLinecap="round" />
             <path d="M18 28 L82 28" stroke="#22c55e" strokeWidth="1" strokeOpacity="0.5" />
           </svg>

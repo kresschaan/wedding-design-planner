@@ -170,11 +170,8 @@ export function fillSpacedRoundTableGrid({
   const minCenterDist = minTableCenterDistancePx(tableStub, tableStub, chairSpanPx, cushionPx);
 
   const colStep =
-    columns > 1
-      ? Math.max(minCenterDist, (regionWidth - tableSize) / (columns - 1))
-      : 0;
-  const rowStep =
-    rows > 1 ? Math.max(minCenterDist, (regionHeight - tableSize) / (rows - 1)) : 0;
+    columns > 1 ? Math.max(minCenterDist, (regionWidth - tableSize) / (columns - 1)) : 0;
+  const rowStep = rows > 1 ? Math.max(minCenterDist, (regionHeight - tableSize) / (rows - 1)) : 0;
 
   const gridW = tableSize + (columns - 1) * colStep;
   const gridH = tableSize + (rows - 1) * rowStep;
@@ -354,8 +351,7 @@ export function centerSpacedRoundTableGrid(
   const gridW = maxX - minX;
   const gridH = maxY - minY;
   const targetX = marginX + Math.max(0, (canvasWidth - marginX * 2 - gridW) / 2);
-  const targetY =
-    marginTop + Math.max(0, (canvasHeight - marginTop - marginBottom - gridH) / 2);
+  const targetY = marginTop + Math.max(0, (canvasHeight - marginTop - marginBottom - gridH) / 2);
   const dx = targetX - minX;
   const dy = targetY - minY;
 

@@ -73,7 +73,8 @@ export function LoginForm() {
       return;
     }
     toast.success("Confirmation email requested", {
-      description: "If this address is waiting on confirmation, check inbox and spam. If you are rate-limited, wait before trying again.",
+      description:
+        "If this address is waiting on confirmation, check inbox and spam. If you are rate-limited, wait before trying again.",
     });
   }
 
@@ -81,12 +82,7 @@ export function LoginForm() {
     <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          type="email"
-          autoComplete="email"
-          {...form.register("email")}
-        />
+        <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
         {form.formState.errors.email ? (
           <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
         ) : null}

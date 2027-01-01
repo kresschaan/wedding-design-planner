@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  isSupabaseConfigured,
-} from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,13 +33,18 @@ export default async function HomePage() {
           >
             <p className="font-medium">Supabase is not configured yet</p>
             <p className="mt-1 text-amber-900/90">
-              Add <code className="rounded bg-amber-100/80 px-1">.env.local</code> in the project root
-              with <code className="rounded bg-amber-100/80 px-1">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-              <code className="rounded bg-amber-100/80 px-1">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>{" "}
-              (or legacy <code className="rounded bg-amber-100/80 px-1">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>
-              ). Copy from <code className="rounded bg-amber-100/80 px-1">.env.example</code>. Do not use
-              secret keys in <code className="rounded bg-amber-100/80 px-1">NEXT_PUBLIC_*</code>. Then
-              restart <code className="rounded bg-amber-100/80 px-1">npm run dev</code>.
+              Add <code className="rounded bg-amber-100/80 px-1">.env.local</code> in the project
+              root with{" "}
+              <code className="rounded bg-amber-100/80 px-1">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+              <code className="rounded bg-amber-100/80 px-1">
+                NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+              </code>{" "}
+              (or legacy{" "}
+              <code className="rounded bg-amber-100/80 px-1">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>
+              ). Copy from <code className="rounded bg-amber-100/80 px-1">.env.example</code>. Do
+              not use secret keys in{" "}
+              <code className="rounded bg-amber-100/80 px-1">NEXT_PUBLIC_*</code>. Then restart{" "}
+              <code className="rounded bg-amber-100/80 px-1">npm run dev</code>.
             </p>
           </div>
         ) : null}
@@ -52,14 +55,17 @@ export default async function HomePage() {
           </h1>
           <p className="max-w-2xl text-lg text-muted-foreground">
             Drag-and-drop tables, stage, buffet, and guest seating on a soft cream canvas suited to
-            garden-view ballrooms and mountain-resort receptions. Save every revision to Supabase with
-            private row-level security.
+            garden-view ballrooms and mountain-resort receptions. Save every revision to Supabase
+            with private row-level security.
           </p>
         </div>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
           <Link
             href="/signup"
-            className={cn(buttonVariants({ size: "lg" }), "inline-flex min-w-[9rem] justify-center")}
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "inline-flex min-w-[9rem] justify-center",
+            )}
           >
             Start planning
           </Link>

@@ -28,9 +28,7 @@ function parseStored(raw: string | null): LayoutEditorPanelPrefs {
     const j = JSON.parse(raw) as Partial<LayoutEditorPanelPrefs>;
     return {
       leftOpen:
-        typeof j.leftOpen === "boolean"
-          ? j.leftOpen
-          : DEFAULT_LAYOUT_EDITOR_PANEL_PREFS.leftOpen,
+        typeof j.leftOpen === "boolean" ? j.leftOpen : DEFAULT_LAYOUT_EDITOR_PANEL_PREFS.leftOpen,
       rightOpen:
         typeof j.rightOpen === "boolean"
           ? j.rightOpen
@@ -52,10 +50,7 @@ export function getLayoutEditorPanelPrefsSnapshot(): LayoutEditorPanelPrefs {
     return DEFAULT_LAYOUT_EDITOR_PANEL_PREFS;
   }
   const next = readFromStorage();
-  if (
-    snapshotCache.leftOpen === next.leftOpen &&
-    snapshotCache.rightOpen === next.rightOpen
-  ) {
+  if (snapshotCache.leftOpen === next.leftOpen && snapshotCache.rightOpen === next.rightOpen) {
     return snapshotCache;
   }
   snapshotCache = next;

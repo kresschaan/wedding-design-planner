@@ -231,7 +231,11 @@ export function TopToolbar() {
             "flex items-center rounded-md border border-border bg-background",
             editorDisplayMode !== "floor_plan" && "pointer-events-none opacity-45",
           )}
-          title={editorDisplayMode !== "floor_plan" ? "Canvas zoom applies in floor plan view" : undefined}
+          title={
+            editorDisplayMode !== "floor_plan"
+              ? "Canvas zoom applies in floor plan view"
+              : undefined
+          }
         >
           <Button
             type="button"
@@ -278,9 +282,7 @@ export function TopToolbar() {
             className="h-8 w-[4.25rem] px-2 text-xs tabular-nums"
             value={canvasWidth}
             disabled={editorDisplayMode !== "floor_plan"}
-            onChange={(e) =>
-              setCanvasSize(Number(e.target.value) || canvasWidth, canvasHeight)
-            }
+            onChange={(e) => setCanvasSize(Number(e.target.value) || canvasWidth, canvasHeight)}
           />
           <span className="text-xs text-muted-foreground">×</span>
           <label className="sr-only" htmlFor="toolbar-canvas-h">
@@ -296,9 +298,7 @@ export function TopToolbar() {
             className="h-8 w-[4.25rem] px-2 text-xs tabular-nums"
             value={canvasHeight}
             disabled={editorDisplayMode !== "floor_plan"}
-            onChange={(e) =>
-              setCanvasSize(canvasWidth, Number(e.target.value) || canvasHeight)
-            }
+            onChange={(e) => setCanvasSize(canvasWidth, Number(e.target.value) || canvasHeight)}
           />
         </div>
         <DropdownMenu>
@@ -376,11 +376,7 @@ export function TopToolbar() {
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button
-          type="button"
-          onClick={() => void saveFn("manual")}
-          disabled={isSaving || !dirty}
-        >
+        <Button type="button" onClick={() => void saveFn("manual")} disabled={isSaving || !dirty}>
           <Save className="mr-2 size-4" aria-hidden />
           Save now
         </Button>

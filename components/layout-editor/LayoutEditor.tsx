@@ -19,13 +19,7 @@ import { PropertiesPanel } from "./PropertiesPanel";
 import { EditorSidebarRail } from "./editor-sidebar-rail";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Box, Camera, Library, SlidersHorizontal } from "lucide-react";
 
 interface LayoutEditorProps {

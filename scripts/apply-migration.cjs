@@ -104,7 +104,11 @@ if (psqlAvailable()) {
       process.exit(psql.status === null ? 1 : psql.status);
     }
   }
-  console.info("\nDone. Applied", sqlFiles.length, "file(s). Check Table Editor for layouts + profiles.");
+  console.info(
+    "\nDone. Applied",
+    sqlFiles.length,
+    "file(s). Check Table Editor for layouts + profiles.",
+  );
   process.exit(0);
 }
 

@@ -25,7 +25,13 @@ export function LogoutButton() {
   }
 
   return (
-    <Button type="button" variant="outline" size="sm" onClick={() => void logout()} disabled={loading}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => void logout()}
+      disabled={loading}
+    >
       {loading ? "Signing out…" : "Log out"}
     </Button>
   );

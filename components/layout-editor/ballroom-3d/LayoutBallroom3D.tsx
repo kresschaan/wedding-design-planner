@@ -52,7 +52,12 @@ export function LayoutBallroom3D() {
             {header.blurb} · drag to orbit · scroll to zoom
           </p>
         </div>
-        <Button type="button" size="sm" variant="secondary" onClick={() => setEditorDisplayMode("floor_plan")}>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => setEditorDisplayMode("floor_plan")}
+        >
           Back to floor plan
         </Button>
       </div>
@@ -61,8 +66,8 @@ export function LayoutBallroom3D() {
       </div>
       <div className="border-t border-border/60 bg-muted/20 px-3 py-2 text-center text-[11px] text-muted-foreground">
         <p>
-          Preview only — switch to <strong className="font-medium text-foreground">Floor plan</strong> to edit
-          placement.
+          Preview only — switch to{" "}
+          <strong className="font-medium text-foreground">Floor plan</strong> to edit placement.
         </p>
         {attributions.length > 0 ? (
           <p className="mt-0.5 text-[10px] text-muted-foreground/80">

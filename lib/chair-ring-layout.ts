@@ -127,8 +127,7 @@ export function chairRingRadiiPx(
   const halfChair = chairSpanPx / 2;
 
   const n = Math.max(1, Math.min(24, Math.round(chairCount)));
-  const angular =
-    n > 1 ? (chairSpanPx + CHAIR_TO_CHAIR_GAP_PX) / (2 * Math.sin(Math.PI / n)) : 0;
+  const angular = n > 1 ? (chairSpanPx + CHAIR_TO_CHAIR_GAP_PX) / (2 * Math.sin(Math.PI / n)) : 0;
 
   if (isRoundishTable(table)) {
     const edge = Math.max(halfW, halfH) + gap + halfChair;

@@ -75,7 +75,8 @@ export function ForgotPasswordForm() {
       ) : (
         <p className="text-center text-xs text-destructive">
           Turnstile is not configured. Set{" "}
-          <code className="rounded bg-muted px-1">NEXT_PUBLIC_TURNSTILE_SITE_KEY</code> for production.
+          <code className="rounded bg-muted px-1">NEXT_PUBLIC_TURNSTILE_SITE_KEY</code> for
+          production.
         </p>
       )}
 
@@ -87,12 +88,16 @@ export function ForgotPasswordForm() {
 
       {success ? (
         <p className="text-sm text-muted-foreground" role="status">
-          If an account exists for that email, you will receive a link to choose a new password. Check
-          your inbox and spam folder.
+          If an account exists for that email, you will receive a link to choose a new password.
+          Check your inbox and spam folder.
         </p>
       ) : null}
 
-      <Button type="submit" className="w-full" disabled={submitting || !siteKey || !turnstileToken || success}>
+      <Button
+        type="submit"
+        className="w-full"
+        disabled={submitting || !siteKey || !turnstileToken || success}
+      >
         {submitting ? "Sending…" : "Send reset link"}
       </Button>
 
