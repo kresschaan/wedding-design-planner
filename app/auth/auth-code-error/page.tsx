@@ -27,7 +27,7 @@ export default function AuthCodeErrorPage() {
             <strong>same browser</strong> where you requested the reset (PKCE needs the same
             cookies), or customize the reset email template to use{" "}
             <code className="rounded bg-muted px-1 text-xs">token_hash</code> so the link works on
-            any device — see the{" "}
+            any device. See the{" "}
             <a
               href="https://supabase.com/docs/guides/auth/passwords#forgot-password"
               className="font-medium text-primary underline-offset-4 hover:underline"

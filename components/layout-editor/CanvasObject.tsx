@@ -4,6 +4,8 @@ import { memo } from "react";
 import { Lock } from "lucide-react";
 import type { CanvasObject as CanvasObjectModel, VenueSetting } from "@/types/layout";
 import { isTableLikeType } from "@/types/layout";
+import { chairRingEnvelopeRadiusPx } from "@/lib/chair-ring-layout";
+import { chairRingSpanPxForVenue } from "@/lib/layout-chair-span";
 import { cn } from "@/lib/utils";
 import type { ResizeEdge } from "@/lib/canvas-resize";
 import {
@@ -30,7 +32,7 @@ function humanizeType(type: string): string {
 }
 
 /** Readable title + optional subtitle. Round tables: caption above so it does not sit in the chair ring. */
-function ObjectCaption({ obj }: { obj: CanvasObjectModel }) {
+function ObjectCaption({ obj, venue }: { obj: CanvasObjectModel; venue: VenueSetting }) {
   const title = obj.label?.trim() || humanizeType(obj.type);
   let subtitle: string | undefined;
   if (obj.type === "chair") {
@@ -40,14 +42,18 @@ function ObjectCaption({ obj }: { obj: CanvasObjectModel }) {
   }
   const maxW = Math.max(obj.width, 120);
   const captionAbove = obj.type === "round_table";
+  const ringOverhang =
+    captionAbove && (obj.meta.seatCount ?? 0) > 0
+      ? chairRingEnvelopeRadiusPx(obj, chairRingSpanPxForVenue(venue)) - obj.height / 2
+      : 0;
 
   return (
     <div
       className={cn(
         "pointer-events-none absolute left-1/2 z-10 flex max-w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-1.5 px-2 text-center break-words hyphens-auto",
-        captionAbove ? "bottom-full mb-2" : "top-full mt-3",
+        captionAbove ? "bottom-full" : "top-full mt-3",
       )}
-      style={{ maxWidth: maxW }}
+      style={{ maxWidth: maxW, marginBottom: captionAbove ? ringOverhang + 8 : undefined }}
     >
       <span
         className={cn(
@@ -230,7 +236,7 @@ export const CanvasObjectView = memo(function CanvasObjectView({
         style={shell}
         title={
           obj.meta.locked
-            ? "Position locked — choose Unlock in the Properties panel to move or resize."
+            ? "Position locked. Choose Unlock in the Properties panel to move or resize."
             : undefined
         }
         onPointerDown={(e) => onPointerDown(e, obj.id)}
@@ -260,7 +266,7 @@ export const CanvasObjectView = memo(function CanvasObjectView({
             <Lock className="h-4 w-4" strokeWidth={2.4} />
           </div>
         ) : null}
-        {showCaption ? <ObjectCaption obj={obj} /> : null}
+        {showCaption ? <ObjectCaption obj={obj} venue={venueSetting} /> : null}
         {selected && onResizePointerDown && !obj.meta.locked ? (
           <ObjectResizeHandles
             onPointerDown={(e, edge) => {

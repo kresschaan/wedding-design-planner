@@ -46,9 +46,8 @@ export function LayoutBallroom3DCanvas() {
 
   return (
     <Canvas
-      key={`${cameraPreset}-${canvasWidth}-${canvasHeight}-${venueSetting}`}
       className="h-full w-full min-h-[min(70vh,560px)] touch-none bg-[#e8dfd6]"
-      shadows
+      shadows="percentage"
       dpr={[1, 2]}
       gl={{
         antialias: true,
