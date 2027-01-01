@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { duplicateLayoutAction, deleteLayoutAction } from "@/app/dashboard/actions";
 import { notify } from "@/lib/notify";
 import { VENUE_PRESET_LABELS, parseVenueSetting } from "@/lib/venue-settings";
+import { LocalDateTime } from "@/components/local-date-time";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -44,15 +45,12 @@ interface LayoutGridProps {
 
 export function LayoutGrid({ layouts }: LayoutGridProps) {
   const router = useRouter();
-  const [items, setItems] = useState(layouts);
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set());
+  const items = layouts.filter((layout) => !deletedIds.has(layout.id));
   const [deleteTarget, setDeleteTarget] = useState<DashboardLayout | null>(null);
   const [pendingDup, startDup] = useTransition();
   const [pendingDel, startDel] = useTransition();
   const deletingRef = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    setItems(layouts);
-  }, [layouts]);
 
   function duplicate(id: string) {
     startDup(async () => {
@@ -74,14 +72,13 @@ export function LayoutGrid({ layouts }: LayoutGridProps) {
     deletingRef.current.add(target.id);
     setDeleteTarget(null);
 
-    const previous = items;
-    setItems((current) => current.filter((layout) => layout.id !== target.id));
+    setDeletedIds((current) => new Set(current).add(target.id));
 
     startDel(async () => {
       try {
         const res = await deleteLayoutAction(target.id);
         if ("error" in res) {
-          setItems(previous);
+          setDeletedIds((current) => new Set([...current].filter((id) => id !== target.id)));
           notify.error("Delete failed", { description: res.error });
           return;
         }
@@ -108,11 +105,6 @@ export function LayoutGrid({ layouts }: LayoutGridProps) {
     <>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((layout) => {
-          const updated = new Intl.DateTimeFormat(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(new Date(layout.updated_at));
-
           return (
             <li key={layout.id}>
               <Card className="h-full border-border/80 bg-card/90 shadow-sm backdrop-blur transition hover:border-primary/40">
@@ -143,7 +135,7 @@ export function LayoutGrid({ layouts }: LayoutGridProps) {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground">
-                  Last updated {updated}
+                  Last updated <LocalDateTime iso={layout.updated_at} />
                 </CardContent>
                 <CardFooter className="flex flex-wrap gap-2">
                   <Link

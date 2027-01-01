@@ -36,10 +36,6 @@ export function tablePairCushionPx(venue: VenueSetting): number {
   return TABLE_PAIR_CUSHION_PX;
 }
 
-function tableCenter(o: Pick<CanvasObject, "x" | "y" | "width" | "height">): [number, number] {
-  return [o.x + o.width / 2, o.y + o.height / 2];
-}
-
 /** Clearance radius for a table with no seats — bbox half-extent plus walkable edge gap. */
 export function tableFootprintEnvelopeRadiusPx(
   table: Pick<CanvasObject, "width" | "height">,

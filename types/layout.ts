@@ -56,6 +56,12 @@ export function isTableLikeType(t: CanvasObjectType): t is TableLikeType {
   );
 }
 
+const CANVAS_OBJECT_TYPE_SET: ReadonlySet<string> = new Set(CANVAS_OBJECT_TYPES);
+
+export function isCanvasObjectType(value: string): value is CanvasObjectType {
+  return CANVAS_OBJECT_TYPE_SET.has(value);
+}
+
 export function isChairType(t: CanvasObjectType): boolean {
   return t === "chair";
 }
@@ -104,12 +110,4 @@ export interface LayoutRow {
   layout_json: LayoutJsonDocument;
   created_at: string;
   updated_at: string;
-}
-
-export interface PalettePreset {
-  type: CanvasObjectType;
-  label: string;
-  defaultWidth: number;
-  defaultHeight: number;
-  defaultColor: string;
 }

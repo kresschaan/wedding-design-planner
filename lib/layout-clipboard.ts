@@ -1,34 +1,26 @@
+import { z } from "zod";
+import { canvasObjectSchema } from "@/lib/layout-json";
 import type { CanvasObject } from "@/types/layout";
 
-export const WDP_CLIPBOARD_KEY = "wdpClipboard" as const;
-export const WDP_CLIPBOARD_VERSION = 1 as const;
+const WDP_CLIPBOARD_VERSION = 1;
 
-export type WdpClipboardPayload = {
-  [WDP_CLIPBOARD_KEY]: typeof WDP_CLIPBOARD_VERSION;
-  objects: CanvasObject[];
-};
+const clipboardSchema = z.object({
+  wdpClipboard: z.literal(WDP_CLIPBOARD_VERSION),
+  objects: z.array(canvasObjectSchema).min(1).max(1000),
+});
 
 export function serializeLayoutClipboard(objects: CanvasObject[]): string {
-  const payload: WdpClipboardPayload = {
-    wdpClipboard: WDP_CLIPBOARD_VERSION,
-    objects: structuredClone(objects),
-  };
-  return JSON.stringify(payload);
+  return JSON.stringify({ wdpClipboard: WDP_CLIPBOARD_VERSION, objects });
 }
 
+/** Clipboard text can come from any app, so anything that is not a valid payload is ignored. */
 export function parseLayoutClipboard(text: string): CanvasObject[] | null {
+  let raw: unknown;
   try {
-    const v = JSON.parse(text) as Partial<WdpClipboardPayload>;
-    if (
-      v &&
-      v.wdpClipboard === WDP_CLIPBOARD_VERSION &&
-      Array.isArray(v.objects) &&
-      v.objects.length > 0
-    ) {
-      return v.objects as CanvasObject[];
-    }
+    raw = JSON.parse(text);
   } catch {
-    /* ignore */
+    return null;
   }
-  return null;
+  const parsed = clipboardSchema.safeParse(raw);
+  return parsed.success ? parsed.data.objects : null;
 }

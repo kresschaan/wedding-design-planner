@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { layoutsTableHasVenueSettingColumn } from "@/lib/layouts-venue-column";
 import { createClient } from "@/lib/supabase/server";
 import { LayoutGrid, type DashboardLayout } from "@/components/dashboard/layout-grid";
 import { NewLayoutDialog } from "@/components/dashboard/new-layout-dialog";
@@ -14,24 +15,28 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  // Use `*` so the query works before and after `venue_setting` migration (PostgREST returns only real columns).
-  const { data, error } = await supabase.from("layouts").select("*").order("updated_at", {
-    ascending: false,
-  });
+  // Listing must not download every floor plan, so `layout_json` is left out.
+  const columns = (await layoutsTableHasVenueSettingColumn(supabase))
+    ? "id, name, venue_name, location, updated_at, venue_setting"
+    : "id, name, venue_name, location, updated_at";
+  const { data, error } = await supabase
+    .from("layouts")
+    .select(columns)
+    .eq("user_id", user.id)
+    .order("updated_at", { ascending: false })
+    .overrideTypes<DashboardLayout[], { merge: false }>();
 
   if (error) {
+    console.error(`[layouts] Could not list layouts: ${error.message}`);
     return (
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10">
         <p className="text-destructive">
           Could not load layouts. Confirm the <code className="rounded bg-muted px-1">layouts</code>{" "}
           table exists and RLS policies are applied.
         </p>
-        <p className="text-sm text-muted-foreground">{error.message}</p>
       </main>
     );
   }
-
-  const layouts = (data ?? []) as DashboardLayout[];
 
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-6xl flex-col gap-8 px-4 py-10">
@@ -49,7 +54,7 @@ export default async function DashboardPage() {
         </div>
       </header>
       <Separator />
-      <LayoutGrid layouts={layouts} />
+      <LayoutGrid layouts={data} />
     </main>
   );
 }

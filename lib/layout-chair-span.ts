@@ -22,11 +22,6 @@ export function chairWorldFootprintMetersForVenue(venue: VenueSetting): { fx: nu
   return { fx: w, fz: w };
 }
 
-/** Ballroom / upholstered GLB default. */
-export function chairWorldFootprintMeters(): { fx: number; fz: number } {
-  return chairWorldFootprintMetersForVenue("ballroom");
-}
-
 /**
  * Chair span in canvas pixels for ring layout, table spacing, and slot snaps.
  * Garden cross-backs are ~0.52 m; ballroom banquet GLBs are wider after seat alignment.
@@ -69,11 +64,6 @@ export function chairRingSpanPxForVenue(
     return Math.min(chairSpanPxForVenue(venue, mpp), 56);
   }
   return FLOOR_PLAN_BANQUET_CHAIR_SPAN_PX;
-}
-
-/** Ballroom default span (legacy callers). */
-export function chairSpanPxForLayout(mpp: number = LAYOUT_SCENE_METERS_PER_PX): number {
-  return chairSpanPxForVenue("ballroom", mpp);
 }
 
 /**

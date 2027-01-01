@@ -16,9 +16,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CANVAS_PIXEL_BOUNDS } from "@/lib/canvas-size";
 import { notify } from "@/lib/notify";
 import {
-  CANVAS_PIXEL_BOUNDS,
   VENUE_DEFAULT_CANVAS,
   VENUE_PRESET_LABELS,
   validateCanvasPageSize,

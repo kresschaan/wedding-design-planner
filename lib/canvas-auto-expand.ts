@@ -1,5 +1,6 @@
 import type { CanvasObject } from "@/types/layout";
 import { getObjectBoundingBox } from "@/lib/canvas-object-bounds";
+import { clampCanvasDimension } from "@/lib/canvas-size";
 
 /** Breathing room past the furthest content (draw.io–style growth). */
 export const CANVAS_CONTENT_MARGIN = 120;
@@ -66,8 +67,14 @@ export function reconcileCanvasWithObjects(
 
   const neededW = snapUp(maxX + CANVAS_CONTENT_MARGIN);
   const neededH = snapUp(maxY + CANVAS_CONTENT_MARGIN);
-  const grownW = Math.max(canvasWidth, neededW, canvasWidth + shiftX);
-  const grownH = Math.max(canvasHeight, neededH, canvasHeight + shiftY);
+  const grownW = clampCanvasDimension(
+    Math.max(canvasWidth, neededW, canvasWidth + shiftX),
+    canvasWidth,
+  );
+  const grownH = clampCanvasDimension(
+    Math.max(canvasHeight, neededH, canvasHeight + shiftY),
+    canvasHeight,
+  );
 
   const sameObjects = nextObjects === objects;
   const sameSize = grownW === canvasWidth && grownH === canvasHeight;

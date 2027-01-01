@@ -38,12 +38,3 @@ export const updatePasswordSchema = z
   });
 
 export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>;
-
-export const newLayoutSchema = z.object({
-  name: z.string().min(1, "Layout name is required").max(200),
-  venueName: z.string().min(1).max(200),
-  location: z.string().min(1).max(200),
-  useTemplate: z.boolean(),
-});
-
-export type NewLayoutInput = z.infer<typeof newLayoutSchema>;

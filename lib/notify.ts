@@ -25,8 +25,4 @@ export const notify = {
   warning(message: string, options?: NotifyOptions) {
     return toast.warning(message, options);
   },
-  /** Wrap an async action with loading → success | error toasts. */
-  promise<T>(promise: Promise<T>, messages: { loading: string; success: string; error: string }) {
-    return toast.promise(promise, messages);
-  },
 };
