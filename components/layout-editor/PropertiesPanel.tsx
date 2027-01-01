@@ -10,6 +10,7 @@ import {
   MAX_SEAT_COUNT,
 } from "@/lib/layout-json";
 import { isChairType, isTableLikeType, type CanvasObject } from "@/types/layout";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -229,7 +230,7 @@ export function PropertiesPanel({ embedded = false }: { embedded?: boolean }) {
             : "flex w-80 shrink-0 flex-col gap-3 rounded-xl border border-border/80 bg-card p-4 shadow-sm"
         }
       >
-        <p className="text-sm font-medium">Properties</p>
+        <p className={cn("text-sm font-medium", !embedded && "pl-8")}>Properties</p>
         <p className="text-sm text-muted-foreground">
           Select an object on the canvas to edit its details, or drag a new item from the library.
         </p>
@@ -245,7 +246,7 @@ export function PropertiesPanel({ embedded = false }: { embedded?: boolean }) {
           : "flex w-80 shrink-0 flex-col gap-3 rounded-xl border border-border/80 bg-card p-0 shadow-sm"
       }
     >
-      <div className="border-b border-border/70 px-4 py-3">
+      <div className={cn("border-b border-border/70 px-4 py-3", !embedded && "pl-12")}>
         <p className="text-sm font-semibold">Properties</p>
         <p className="text-xs capitalize text-muted-foreground">
           {obj.type.replaceAll("_", " ")}

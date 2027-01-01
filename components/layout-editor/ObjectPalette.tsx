@@ -37,7 +37,7 @@ export function ObjectPalette({ variant = "sidebar", onAdded }: ObjectPalettePro
   return (
     <aside className={root}>
       {variant === "sidebar" ? (
-        <div>
+        <div className="pr-9">
           <p className="text-sm font-semibold tracking-tight">Venue library</p>
           <p className="text-xs text-muted-foreground">
             Drag items onto the canvas, or click to add. Top‑down shapes are optimized for desktop.
