@@ -1,7 +1,17 @@
-import { type EmailOtpType } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env";
+
+const emailOtpTypeSchema = z.enum([
+  "signup",
+  "invite",
+  "magiclink",
+  "recovery",
+  "email_change",
+  "email",
+]);
 
 /**
  * Email auth callback: establishes a session from either
@@ -20,13 +30,12 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const token_hash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
-  const next = searchParams.get("next") ?? "/auth/update-password";
+  const type = emailOtpTypeSchema.safeParse(searchParams.get("type")).data;
+  const next = safeRedirectPath(searchParams.get("next"), "/auth/update-password");
 
   const fail = () => NextResponse.redirect(new URL("/auth/auth-code-error", request.url));
 
-  const safeNext = next.startsWith("/") ? next : "/auth/update-password";
-  const successUrl = new URL(safeNext, origin);
+  const successUrl = new URL(next, origin);
 
   let response = NextResponse.redirect(successUrl);
 
