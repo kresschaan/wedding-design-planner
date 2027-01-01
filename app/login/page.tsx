@@ -15,9 +15,7 @@ export default function LoginPage() {
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f6f2ea] px-4 py-12">
       <Card className="w-full max-w-md border-border/80 bg-card/95 shadow-lg backdrop-blur">
         <CardHeader className="space-y-1 text-center">
-          <CardTitle className="font-heading text-2xl tracking-tight">
-            Welcome back
-          </CardTitle>
+          <CardTitle className="font-heading text-2xl tracking-tight">Welcome back</CardTitle>
           <CardDescription>
             Sign in to design and save your wedding and reception layouts.
           </CardDescription>
@@ -30,7 +28,10 @@ export default function LoginPage() {
         <CardFooter className="flex flex-col gap-2 text-center text-sm text-muted-foreground">
           <span>
             New here?{" "}
-            <Link href="/signup" className="font-medium text-primary underline-offset-4 hover:underline">
+            <Link
+              href="/signup"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
               Create an account
             </Link>
           </span>

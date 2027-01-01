@@ -2,5 +2,4 @@
 export const LAYOUT_AUTO_SAVE_INTERVAL_MINUTES = 10;
 
 /** Interval for background saves while the layout has unsaved changes. */
-export const LAYOUT_AUTO_SAVE_INTERVAL_MS =
-  LAYOUT_AUTO_SAVE_INTERVAL_MINUTES * 60 * 1000;
+export const LAYOUT_AUTO_SAVE_INTERVAL_MS = LAYOUT_AUTO_SAVE_INTERVAL_MINUTES * 60 * 1000;

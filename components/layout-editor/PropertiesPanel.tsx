@@ -133,9 +133,7 @@ function ChairRingTableSection({ tableId }: { tableId: string }) {
           size="sm"
           className="h-8 w-8 shrink-0 p-0"
           disabled={ringCount <= 1}
-          onClick={() =>
-            updateObject(tableId, { meta: { seatCount: Math.max(1, ringCount - 1) } })
-          }
+          onClick={() => updateObject(tableId, { meta: { seatCount: Math.max(1, ringCount - 1) } })}
           aria-label="Decrease chair count"
         >
           −
@@ -228,7 +226,8 @@ export function PropertiesPanel({ embedded = false }: { embedded?: boolean }) {
           {obj.type.replaceAll("_", " ")}
           {selectedIds.length > 1 ? (
             <span className="block font-normal text-muted-foreground">
-              {selectedIds.length} selected — editing the lead item; Delete / Duplicate apply to all.
+              {selectedIds.length} selected — editing the lead item; Delete / Duplicate apply to
+              all.
             </span>
           ) : null}
         </p>
@@ -302,9 +301,7 @@ export function PropertiesPanel({ embedded = false }: { embedded?: boolean }) {
                   id="rot"
                   type="number"
                   value={Math.round(obj.rotation)}
-                  onChange={(e) =>
-                    updateObject(obj.id, { rotation: Number(e.target.value) || 0 })
-                  }
+                  onChange={(e) => updateObject(obj.id, { rotation: Number(e.target.value) || 0 })}
                 />
               </div>
               <div className="space-y-2">
@@ -375,7 +372,10 @@ export function PropertiesPanel({ embedded = false }: { embedded?: boolean }) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={selectedIds.length === 0 || !selectedIds.some((id) => objects.find((o) => o.id === id)?.meta.locked)}
+                    disabled={
+                      selectedIds.length === 0 ||
+                      !selectedIds.some((id) => objects.find((o) => o.id === id)?.meta.locked)
+                    }
                     onClick={() => setSelectionLocked(false)}
                   >
                     Unlock

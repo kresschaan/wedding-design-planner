@@ -16,8 +16,8 @@ export default function ForgotPasswordPage() {
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="font-heading text-2xl tracking-tight">Forgot password</CardTitle>
           <CardDescription>
-            Enter your email and complete the verification step. We will send a reset link if an account
-            exists.
+            Enter your email and complete the verification step. We will send a reset link if an
+            account exists.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -6,8 +6,7 @@ import { forgotPasswordSchema } from "@/lib/validators/auth";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export type VerifyPasswordResetChallengeResult =
-  | { ok: true; email: string }
-  | { ok: false; error: string };
+  { ok: true; email: string } | { ok: false; error: string };
 
 /**
  * Validates Turnstile + rate limit so the browser can call `resetPasswordForEmail` with PKCE

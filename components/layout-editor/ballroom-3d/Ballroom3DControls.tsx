@@ -1,6 +1,15 @@
 "use client";
 
-import { Box, Camera, Eye, Footprints, Lightbulb, MousePointer2, Orbit, Rotate3D } from "lucide-react";
+import {
+  Box,
+  Camera,
+  Eye,
+  Footprints,
+  Lightbulb,
+  MousePointer2,
+  Orbit,
+  Rotate3D,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -18,7 +27,12 @@ const CAMERA_PRESETS: { id: BallroomCameraPreset; label: string; help: string }[
 ];
 
 const NAV_MODES: { id: BallroomNavMode; label: string; help: string; icon: typeof Orbit }[] = [
-  { id: "orbit", label: "Orbit", help: "Drag to rotate, W/A/S/D to move through the room, scroll to zoom.", icon: Orbit },
+  {
+    id: "orbit",
+    label: "Orbit",
+    help: "Drag to rotate, W/A/S/D to move through the room, scroll to zoom.",
+    icon: Orbit,
+  },
   {
     id: "walk",
     label: "Walk (first person)",
@@ -252,9 +266,7 @@ export function Ballroom3DRightPanel() {
           </p>
           <p className="flex items-start gap-2">
             <Eye className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span>
-              Switch camera presets if the room feels too close or too flat.
-            </span>
+            <span>Switch camera presets if the room feels too close or too flat.</span>
           </p>
           <p className="flex items-start gap-2">
             <Lightbulb className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

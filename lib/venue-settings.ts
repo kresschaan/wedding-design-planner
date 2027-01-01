@@ -71,8 +71,7 @@ export function clampCanvasDimension(n: number, fallback: number): number {
 }
 
 export type CanvasPageSizeValidation =
-  | { ok: true; width: number; height: number }
-  | { ok: false; title: string; description?: string };
+  { ok: true; width: number; height: number } | { ok: false; title: string; description?: string };
 
 /** Strict validation for forms (no silent clamp). Use before create / save. */
 export function validateCanvasPageSize(width: unknown, height: unknown): CanvasPageSizeValidation {

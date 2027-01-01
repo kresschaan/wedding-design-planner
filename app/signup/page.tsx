@@ -27,7 +27,10 @@ export default function SignupPage() {
         <CardFooter className="flex flex-col gap-2 text-center text-sm text-muted-foreground">
           <span>
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
+            <Link
+              href="/login"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
               Sign in
             </Link>
           </span>

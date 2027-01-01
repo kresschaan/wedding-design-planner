@@ -93,10 +93,7 @@ function GltfModel({
       if (asset.targetHeightMeters) {
         fitScales.push(asset.targetHeightMeters / Math.max(size.y, 1e-4));
       }
-      s =
-        fitScales.length > 0
-          ? Math.min(...fitScales) * mult
-          : Math.min(fx / ex, fz / ez) * mult;
+      s = fitScales.length > 0 ? Math.min(...fitScales) * mult : Math.min(fx / ex, fz / ez) * mult;
     }
     // Center horizontally on the object and rest the base on the floor,
     // regardless of where the model's local pivot sits.
@@ -104,7 +101,16 @@ function GltfModel({
       scale: s,
       offset: [-center.x * s, -box.min.y * s, -center.z * s] as [number, number, number],
     };
-  }, [cloned, fx, fz, asset.scaleMultiplier, asset.targetWidthMeters, asset.targetHeightMeters, asset.targetSeatHeightMeters, asset.modelSeatSurfaceY]);
+  }, [
+    cloned,
+    fx,
+    fz,
+    asset.scaleMultiplier,
+    asset.targetWidthMeters,
+    asset.targetHeightMeters,
+    asset.targetSeatHeightMeters,
+    asset.modelSeatSurfaceY,
+  ]);
 
   useEffect(() => {
     cloned.traverse((node) => {

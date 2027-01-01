@@ -13,9 +13,7 @@ export async function createClient() {
   const url = getSupabaseUrl();
   const key = getSupabasePublishableKey();
   if (!url || !key) {
-    throw new Error(
-      `${supabaseClientEnvError()} Create \`.env.local\` in the project root.`,
-    );
+    throw new Error(`${supabaseClientEnvError()} Create \`.env.local\` in the project root.`);
   }
 
   return createServerClient(url, key, {
@@ -25,9 +23,7 @@ export async function createClient() {
       },
       setAll(cookiesToSet) {
         try {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
-          );
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
         } catch {
           /* set from Server Component — ignore */
         }

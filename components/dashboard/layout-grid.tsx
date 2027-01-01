@@ -118,8 +118,13 @@ export function LayoutGrid({ layouts }: LayoutGridProps) {
               <Card className="h-full border-border/80 bg-card/90 shadow-sm backdrop-blur transition hover:border-primary/40">
                 <CardHeader className="space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="font-heading text-lg leading-snug">{layout.name}</CardTitle>
-                    <Badge variant="secondary" className="shrink-0 text-[10px] uppercase tracking-wide">
+                    <CardTitle className="font-heading text-lg leading-snug">
+                      {layout.name}
+                    </CardTitle>
+                    <Badge
+                      variant="secondary"
+                      className="shrink-0 text-[10px] uppercase tracking-wide"
+                    >
                       Saved
                     </Badge>
                   </div>
@@ -128,13 +133,18 @@ export function LayoutGrid({ layouts }: LayoutGridProps) {
                       {layout.venue_name} · {layout.location}
                     </span>
                     {layout.venue_setting ? (
-                      <Badge variant="outline" className="w-fit text-[10px] font-normal tracking-wide">
+                      <Badge
+                        variant="outline"
+                        className="w-fit text-[10px] font-normal tracking-wide"
+                      >
                         {VENUE_PRESET_LABELS[parseVenueSetting(layout.venue_setting)].title}
                       </Badge>
                     ) : null}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">Last updated {updated}</CardContent>
+                <CardContent className="text-xs text-muted-foreground">
+                  Last updated {updated}
+                </CardContent>
                 <CardFooter className="flex flex-wrap gap-2">
                   <Link
                     href={`/layouts/${layout.id}`}

@@ -91,11 +91,7 @@ export function meshHeightForType(type: CanvasObjectType): number {
 const LARGE_ZONE_AREA_RATIO = 0.52;
 
 /** Big floor zones (reserved, dance floor, aisle) should not drive camera fit or hide furniture. */
-export function objectIsLargeFloorZone(
-  o: CanvasObject,
-  canvasW: number,
-  canvasH: number,
-): boolean {
+export function objectIsLargeFloorZone(o: CanvasObject, canvasW: number, canvasH: number): boolean {
   const ca = canvasW * canvasH;
   if (ca <= 0) return false;
   const ratio = (o.width * o.height) / ca;

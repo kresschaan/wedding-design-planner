@@ -34,7 +34,11 @@ const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldProps>(
           aria-pressed={visible}
           tabIndex={-1}
         >
-          {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+          {visible ? (
+            <EyeOff className="size-4" aria-hidden />
+          ) : (
+            <Eye className="size-4" aria-hidden />
+          )}
         </button>
       </div>
     );

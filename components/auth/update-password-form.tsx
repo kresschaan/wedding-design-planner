@@ -89,7 +89,9 @@ export function UpdatePasswordForm() {
           {...form.register("confirmPassword")}
         />
         {form.formState.errors.confirmPassword ? (
-          <p className="text-xs text-destructive">{form.formState.errors.confirmPassword.message}</p>
+          <p className="text-xs text-destructive">
+            {form.formState.errors.confirmPassword.message}
+          </p>
         ) : null}
       </div>
       <Button type="submit" className="w-full" disabled={submitting}>

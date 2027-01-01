@@ -394,14 +394,8 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
     const base = defaultObjectForType(type);
     const id = crypto.randomUUID();
     const { snapToGrid, canvasWidth, canvasHeight } = get();
-    const x = snap(
-      at?.x ?? 80 + Math.random() * (canvasWidth * 0.3),
-      snapToGrid,
-    );
-    const y = snap(
-      at?.y ?? 80 + Math.random() * (canvasHeight * 0.3),
-      snapToGrid,
-    );
+    const x = snap(at?.x ?? 80 + Math.random() * (canvasWidth * 0.3), snapToGrid);
+    const y = snap(at?.y ?? 80 + Math.random() * (canvasHeight * 0.3), snapToGrid);
     const next: CanvasObject = {
       id,
       ...base,
@@ -482,8 +476,7 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
       const nid = oldToNewId.get(o.id)!;
       newIds.push(nid);
       const oldRing = o.meta.chairRingForTableId;
-      const newRing =
-        oldRing && oldToNewId.has(oldRing) ? oldToNewId.get(oldRing)! : undefined;
+      const newRing = oldRing && oldToNewId.has(oldRing) ? oldToNewId.get(oldRing)! : undefined;
       const newGroup = o.meta.groupId ? oldGroupToNew.get(o.meta.groupId)! : undefined;
       additions.push({
         ...o,
@@ -687,8 +680,7 @@ export const useLayoutEditorStore = create<LayoutEditorState>((set, get) => ({
   setBallroomShowPerson: (show) => set({ ballroomShowPerson: show }),
   setBallroomAutoChairs: (show) => set({ ballroomAutoChairs: show }),
 
-  markSaved: (updatedAt) =>
-    set({ dirty: false, lastSavedAt: updatedAt, lastError: null }),
+  markSaved: (updatedAt) => set({ dirty: false, lastSavedAt: updatedAt, lastError: null }),
   markDirty: () => set({ dirty: true }),
   setSaving: (v) => set({ isSaving: v }),
   setError: (msg) => set({ lastError: msg }),

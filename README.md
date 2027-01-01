@@ -31,9 +31,9 @@ npm install
    Dashboard → **SQL Editor** → **New query** → paste the full contents of  
    `supabase/migrations/` **in order** (e.g. `20250527000000_init.sql` then `20250529130000_layout_venue_setting.sql`) → **Run**.
 
-   **B — From your machine (`npm run db:apply`)**  
+   **B — From your machine (`npm run db:apply`)**
    1. In Supabase: **Connect** → copy the **Postgres URI** under **Session pooler** (IPv4-friendly).  
-      Avoid **Direct connection** (`db.*.supabase.co`) on networks without IPv6 — you may see `no route to host`.  
+      Avoid **Direct connection** (`db.*.supabase.co`) on networks without IPv6 — you may see `no route to host`.
    2. Add to **`.env.local`** (gitignored), not only API keys:
 
       ```bash
@@ -47,7 +47,7 @@ npm install
       ```
 
       This uses **`psql`** when installed (recommended): migration files contain many statements, and  
-      `npx supabase db query -f` cannot run them (Postgres error *multiple commands into a prepared statement*).  
+      `npx supabase db query -f` cannot run them (Postgres error _multiple commands into a prepared statement_).  
       If `psql` is missing, the script falls back to the CLI and may fail — install `psql` (`brew install libpq` on macOS) or use the SQL Editor.
 
    The **publishable / anon** keys are for the **Data API** only; they **cannot** create tables or run arbitrary SQL migrations. **`@supabase/supabase-js`** uses those keys — same limitation. You need the **database connection string** (or the SQL Editor) for migrations.
@@ -73,14 +73,14 @@ npm install
 
 Copy `.env.example` to `.env.local` and set:
 
-| Variable | Description |
-|----------|-------------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Project URL (Dashboard → **Project Settings** → **Data API** or **API**). |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **Publishable** key (`sb_publishable_…`) — recommended; same role as the old anon key. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | *(Optional)* Legacy **anon** JWT only if your project has not migrated to publishable keys yet. |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | *(Recommended production)* [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) **site** key — shown on the forgot-password page. |
-| `TURNSTILE_SECRET_KEY` | Turnstile **secret** key — server-only; used to verify the widget token before calling Supabase. In `NODE_ENV=development`, if both Turnstile vars are empty, the app uses Cloudflare’s public test keys so local reset works without setup. |
-| `DATABASE_URL` | *(Optional, local only)* Postgres URI from **Connect** — used by `npm run db:apply` to run SQL migrations. Never commit; do not add to Vercel unless you have a dedicated migration path. |
+| Variable                               | Description                                                                                                                                                                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Project URL (Dashboard → **Project Settings** → **Data API** or **API**).                                                                                                                                                                    |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **Publishable** key (`sb_publishable_…`) — recommended; same role as the old anon key.                                                                                                                                                       |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`        | _(Optional)_ Legacy **anon** JWT only if your project has not migrated to publishable keys yet.                                                                                                                                              |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | _(Recommended production)_ [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) **site** key — shown on the forgot-password page.                                                                                            |
+| `TURNSTILE_SECRET_KEY`                 | Turnstile **secret** key — server-only; used to verify the widget token before calling Supabase. In `NODE_ENV=development`, if both Turnstile vars are empty, the app uses Cloudflare’s public test keys so local reset works without setup. |
+| `DATABASE_URL`                         | _(Optional, local only)_ Postgres URI from **Connect** — used by `npm run db:apply` to run SQL migrations. Never commit; do not add to Vercel unless you have a dedicated migration path.                                                    |
 
 This app only uses the **publishable** (or legacy anon) key in the browser and in cookie-based SSR — so **Row Level Security** still applies. **Do not** put **secret** keys (`sb_secret_…`) or **service_role** JWTs in `NEXT_PUBLIC_*` or client bundles; they bypass RLS.
 
@@ -111,20 +111,20 @@ Ensure Supabase auth redirect URLs include your Vercel domain.
 
 ## Project layout
 
-| Path | Role |
-|------|------|
-| `app/` | Routes: home, login, signup, forgot-password, dashboard, `layouts/[id]` editor, `auth/confirm`, update-password |
-| `app/forgot-password/` | Request password reset (Turnstile + server action) |
-| `app/auth/confirm` | Email link handler (`token_hash` → session cookies) |
-| `app/auth/update-password` | Set new password after recovery link |
-| `components/layout-editor/` | Canvas, palette, properties, toolbar |
-| `components/dashboard/` | Dashboard grid, new layout dialog |
-| `components/auth/` | Login, signup, forgot-password, update-password forms, logout |
-| `lib/supabase/` | Browser + server clients, session refresh in `proxy.ts` (Edge) |
-| `stores/layout-editor-store.ts` | Editor UI state |
-| `types/layout.ts` | Canvas object types and layout row shape |
-| `supabase/migrations/` | SQL for schema + RLS |
-| `data/bcc-sample-layout.json` | Short sample JSON (subset of the in-app template) |
+| Path                            | Role                                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `app/`                          | Routes: home, login, signup, forgot-password, dashboard, `layouts/[id]` editor, `auth/confirm`, update-password |
+| `app/forgot-password/`          | Request password reset (Turnstile + server action)                                                              |
+| `app/auth/confirm`              | Email link handler (`token_hash` → session cookies)                                                             |
+| `app/auth/update-password`      | Set new password after recovery link                                                                            |
+| `components/layout-editor/`     | Canvas, palette, properties, toolbar                                                                            |
+| `components/dashboard/`         | Dashboard grid, new layout dialog                                                                               |
+| `components/auth/`              | Login, signup, forgot-password, update-password forms, logout                                                   |
+| `lib/supabase/`                 | Browser + server clients, session refresh in `proxy.ts` (Edge)                                                  |
+| `stores/layout-editor-store.ts` | Editor UI state                                                                                                 |
+| `types/layout.ts`               | Canvas object types and layout row shape                                                                        |
+| `supabase/migrations/`          | SQL for schema + RLS                                                                                            |
+| `data/bcc-sample-layout.json`   | Short sample JSON (subset of the in-app template)                                                               |
 
 ## Layout JSON shape
 
@@ -170,10 +170,10 @@ This app uses a Postgres table named **`layouts`**. If you previously created a 
 
 ## Scripts
 
-- `npm run dev` — development server  
-- `npm run build` — production build  
-- `npm run start` — start production server  
-- `npm run lint` — ESLint  
+- `npm run dev` — development server
+- `npm run build` — production build
+- `npm run start` — start production server
+- `npm run lint` — ESLint
 
 ## License
 

@@ -75,9 +75,10 @@ export function CanvasWorkspace() {
   const dragRef = useRef<DragSession | null>(null);
   const resizeSessionRef = useRef<ResizeSession | null>(null);
   const marqueeSessionRef = useRef<MarqueeSession | null>(null);
-  const marqueeListenersRef = useRef<{ move: (e: PointerEvent) => void; up: (e: PointerEvent) => void } | null>(
-    null,
-  );
+  const marqueeListenersRef = useRef<{
+    move: (e: PointerEvent) => void;
+    up: (e: PointerEvent) => void;
+  } | null>(null);
 
   const [marqueeUI, setMarqueeUI] = useState<MarqueeSession | null>(null);
   const [chairSlotPreview, setChairSlotPreview] = useState<{
@@ -213,89 +214,73 @@ export function CanvasWorkspace() {
     [beginPointerGesture, canvasHeight, canvasWidth],
   );
 
-  const onResizePointerDown = useCallback(
-    (e: React.PointerEvent, id: string, edge: ResizeEdge) => {
-      if (e.button !== 0) return;
-      const el = canvasRef.current;
-      if (!el) return;
-      const st = useLayoutEditorStore.getState();
-      const o = st.document.objects.find((x) => x.id === id);
-      if (!o || o.meta.locked) return;
-      st.pushUndoSnapshot();
-      st.beginPointerGesture();
-      const { x, y } = clientToCanvas(el, e.clientX, e.clientY, st.canvasWidth, st.canvasHeight);
-      resizeSessionRef.current = {
-        id,
-        edge,
-        orig: { x: o.x, y: o.y, w: o.width, h: o.height },
-        startPointerCanvasX: x,
-        startPointerCanvasY: y,
-      };
+  const onResizePointerDown = useCallback((e: React.PointerEvent, id: string, edge: ResizeEdge) => {
+    if (e.button !== 0) return;
+    const el = canvasRef.current;
+    if (!el) return;
+    const st = useLayoutEditorStore.getState();
+    const o = st.document.objects.find((x) => x.id === id);
+    if (!o || o.meta.locked) return;
+    st.pushUndoSnapshot();
+    st.beginPointerGesture();
+    const { x, y } = clientToCanvas(el, e.clientX, e.clientY, st.canvasWidth, st.canvasHeight);
+    resizeSessionRef.current = {
+      id,
+      edge,
+      orig: { x: o.x, y: o.y, w: o.width, h: o.height },
+      startPointerCanvasX: x,
+      startPointerCanvasY: y,
+    };
 
-      const move = (ev: PointerEvent) => {
-        const session = resizeSessionRef.current;
-        const canvasEl = canvasRef.current;
-        if (!session || !canvasEl) return;
-        const cur = useLayoutEditorStore.getState();
-        const pos = clientToCanvas(
-          canvasEl,
-          ev.clientX,
-          ev.clientY,
-          cur.canvasWidth,
-          cur.canvasHeight,
-        );
-        const dcx = pos.x - session.startPointerCanvasX;
-        const dcy = pos.y - session.startPointerCanvasY;
-        const obj = cur.document.objects.find((x) => x.id === session.id);
-        if (!obj) return;
-        const snap = cur.snapToGrid;
+    const move = (ev: PointerEvent) => {
+      const session = resizeSessionRef.current;
+      const canvasEl = canvasRef.current;
+      if (!session || !canvasEl) return;
+      const cur = useLayoutEditorStore.getState();
+      const pos = clientToCanvas(
+        canvasEl,
+        ev.clientX,
+        ev.clientY,
+        cur.canvasWidth,
+        cur.canvasHeight,
+      );
+      const dcx = pos.x - session.startPointerCanvasX;
+      const dcy = pos.y - session.startPointerCanvasY;
+      const obj = cur.document.objects.find((x) => x.id === session.id);
+      if (!obj) return;
+      const snap = cur.snapToGrid;
 
-        if (isUniformScaleResizeType(obj.type)) {
-          const raw = computeUniformSquareResize(
-            session.edge,
-            session.orig,
-            dcx,
-            dcy,
-            RESIZE_MIN,
-          );
-          const s = Math.max(RESIZE_MIN, snapScalar(raw.w, snap));
-          const cx = session.orig.x + session.orig.w / 2;
-          const cy = session.orig.y + session.orig.h / 2;
-          const px = snapScalar(cx - s / 2, snap);
-          const py = snapScalar(cy - s / 2, snap);
-          cur.updateObject(session.id, { x: px, y: py, width: s, height: s });
-          return;
-        }
+      if (isUniformScaleResizeType(obj.type)) {
+        const raw = computeUniformSquareResize(session.edge, session.orig, dcx, dcy, RESIZE_MIN);
+        const s = Math.max(RESIZE_MIN, snapScalar(raw.w, snap));
+        const cx = session.orig.x + session.orig.w / 2;
+        const cy = session.orig.y + session.orig.h / 2;
+        const px = snapScalar(cx - s / 2, snap);
+        const py = snapScalar(cy - s / 2, snap);
+        cur.updateObject(session.id, { x: px, y: py, width: s, height: s });
+        return;
+      }
 
-        const next = computeResizedRect(
-          session.edge,
-          session.orig,
-          dcx,
-          dcy,
-          RESIZE_MIN,
-          RESIZE_MIN,
-        );
-        cur.updateObject(session.id, {
-          x: snapScalar(next.x, snap),
-          y: snapScalar(next.y, snap),
-          width: Math.max(RESIZE_MIN, snapScalar(next.w, snap)),
-          height: Math.max(RESIZE_MIN, snapScalar(next.h, snap)),
-        });
-      };
+      const next = computeResizedRect(session.edge, session.orig, dcx, dcy, RESIZE_MIN, RESIZE_MIN);
+      cur.updateObject(session.id, {
+        x: snapScalar(next.x, snap),
+        y: snapScalar(next.y, snap),
+        width: Math.max(RESIZE_MIN, snapScalar(next.w, snap)),
+        height: Math.max(RESIZE_MIN, snapScalar(next.h, snap)),
+      });
+    };
 
-      const up = () => {
-        resizeSessionRef.current = null;
-        useLayoutEditorStore.getState().endPointerGesture();
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", up);
-        window.removeEventListener("pointercancel", up);
-      };
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", up);
-      window.addEventListener("pointercancel", up);
-    },
-    [],
-  );
+    const up = () => {
+      resizeSessionRef.current = null;
+      useLayoutEditorStore.getState().endPointerGesture();
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  }, []);
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent) => {
@@ -523,10 +508,7 @@ export function CanvasWorkspace() {
               />
             ))}
             {marqueeUI ? (
-              <div
-                className="pointer-events-none absolute inset-0 z-5"
-                aria-hidden
-              >
+              <div className="pointer-events-none absolute inset-0 z-5" aria-hidden>
                 <div
                   className="absolute border-2 border-dashed border-[oklch(0.52_0.14_264)] bg-[oklch(0.62_0.1_264/0.18)] shadow-sm"
                   style={{

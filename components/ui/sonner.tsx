@@ -2,7 +2,13 @@
 
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react";
+import {
+  CircleCheckIcon,
+  InfoIcon,
+  TriangleAlertIcon,
+  OctagonXIcon,
+  Loader2Icon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const Toaster = ({ ...props }: ToasterProps) => {
@@ -44,9 +50,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
           ),
           icon: "flex shrink-0 items-center justify-center self-center [&_svg]:block",
           content: "flex flex-col justify-center gap-0.5",
-          success: "border-emerald-900/10 bg-gradient-to-br from-emerald-50/70 to-card dark:from-emerald-950/35 dark:to-card",
-          error: "border-red-900/12 bg-gradient-to-br from-red-50/80 to-card dark:from-red-950/35 dark:to-card",
-          warning: "border-amber-900/12 bg-gradient-to-br from-amber-50/80 to-card dark:from-amber-950/30 dark:to-card",
+          success:
+            "border-emerald-900/10 bg-gradient-to-br from-emerald-50/70 to-card dark:from-emerald-950/35 dark:to-card",
+          error:
+            "border-red-900/12 bg-gradient-to-br from-red-50/80 to-card dark:from-red-950/35 dark:to-card",
+          warning:
+            "border-amber-900/12 bg-gradient-to-br from-amber-50/80 to-card dark:from-amber-950/30 dark:to-card",
           info: "border-sky-900/10 bg-gradient-to-br from-sky-50/70 to-card dark:from-sky-950/30 dark:to-card",
         },
       }}

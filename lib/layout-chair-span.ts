@@ -4,10 +4,7 @@ import {
   layoutObjectCenterXZ,
 } from "@/lib/layout-3d/scene-from-layout";
 import { getVenueTheme } from "@/lib/layout-3d/venue-theme";
-import {
-  getModelAsset,
-  modelWorldFootprintXZ,
-} from "@/lib/layout-3d/model-registry";
+import { getModelAsset, modelWorldFootprintXZ } from "@/lib/layout-3d/model-registry";
 
 /** Procedural cross-back chair footprint (meters) — matches `CrossbackChair` / sweetheart seats. */
 export const CROSSBACK_CHAIR_FOOTPRINT_M = 0.52;

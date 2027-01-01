@@ -110,7 +110,8 @@ function ballroomGuestTablePositions(canvasW: number, canvasH: number) {
       },
       layoutChairSpan,
       seatCount,
-    ) - roundTableSize / 2;
+    ) -
+    roundTableSize / 2;
 
   const guestGridPositions = fillSpacedRoundTableGrid({
     count: BALLROOM_GUEST_GRID_COUNT,
@@ -164,8 +165,7 @@ export function getBccSampleLayoutObjects(): CanvasObject[] {
     ballroomCushion,
   );
   const serviceRowWidth =
-    servicePositions[servicePositions.length - 1]!.x +
-    serviceItems[serviceItems.length - 1]!.width;
+    servicePositions[servicePositions.length - 1]!.x + serviceItems[serviceItems.length - 1]!.width;
   const serviceRowShift = centerOnCanvas(canvasW, serviceRowWidth);
   const [vipPos, barPos, loungePos, boothPos] = servicePositions.map((p) => ({
     x: p.x + serviceRowShift,
@@ -198,17 +198,9 @@ export function getBccSampleLayoutObjects(): CanvasObject[] {
     meta: { seatCount: 2 },
     type: "registration_table",
   } as CanvasObject;
-  const registrationEnv = tableChairEnvelopeRadiusPx(
-    registrationStub,
-    ballroomChairSpan,
-    2,
-  );
+  const registrationEnv = tableChairEnvelopeRadiusPx(registrationStub, ballroomChairSpan, 2);
   const foyerTablesY =
-    reservedY +
-    reservedH +
-    OBJECT_EDGE_CLEARANCE_PX +
-    registrationEnv -
-    registrationH / 2;
+    reservedY + reservedH + OBJECT_EDGE_CLEARANCE_PX + registrationEnv - registrationH / 2;
   const [registrationPos, giftPos] = verticalTableColumnTopLefts(
     [
       { width: 200, height: registrationH, seatCount: 2 },
@@ -528,10 +520,7 @@ export function ballroomSampleCanvasSize(): { width: number; height: number } {
   );
   return {
     width: Math.max(BALLROOM_SAMPLE_CANVAS_WIDTH, guestMin.width),
-    height: Math.max(
-      BALLROOM_SAMPLE_CANVAS_HEIGHT,
-      guestMin.height + wall + serviceRowZoneH,
-    ),
+    height: Math.max(BALLROOM_SAMPLE_CANVAS_HEIGHT, guestMin.height + wall + serviceRowZoneH),
   };
 }
 
@@ -924,42 +913,42 @@ export function gardenSampleDocument(): LayoutJsonDocument {
 export const DEFAULT_CANVAS_WIDTH = 1760;
 export const DEFAULT_CANVAS_HEIGHT = 1560;
 
-export function defaultObjectForType(type: CanvasObjectType): Omit<
-  CanvasObject,
-  "id"
-> {
-  const defaults: Record<
-    CanvasObjectType,
-    { w: number; h: number; color: string; label: string }
-  > = {
-    round_table: { w: 140, h: 140, color: LINEN, label: "Round table" },
-    rectangular_table: { w: 160, h: 72, color: LINEN, label: "Banquet table" },
-    chair: { w: chairRingSpanPxForVenue("ballroom"), h: chairRingSpanPxForVenue("ballroom"), color: WOOD, label: "" },
-    sweetheart_table: { w: 200, h: 104, color: GOLD, label: "Sweetheart" },
-    stage: { w: 320, h: 96, color: SLATE, label: "Stage" },
-    dance_floor: { w: 240, h: 200, color: "#d8cfc0", label: "Dance floor" },
-    entrance: { w: 72, h: 40, color: GREEN, label: "Entrance" },
-    exit: { w: 72, h: 40, color: GREEN, label: "Exit" },
-    buffet_table: { w: 200, h: 56, color: WOOD, label: "Buffet" },
-    dessert_table: { w: 120, h: 48, color: LINEN, label: "Dessert" },
-    registration_table: { w: 140, h: 56, color: LINEN, label: "Registration" },
-    photo_booth: { w: 100, h: 72, color: "#c4b5fd", label: "Photo booth" },
-    aisle: { w: 48, h: 200, color: "#e8e2d8", label: "Aisle" },
-    ceremony_arch: { w: 140, h: 64, color: GREEN, label: "Arch" },
-    flower_stand: { w: 32, h: 32, color: GREEN, label: "" },
-    speaker: { w: 36, h: 36, color: "#94a3b8", label: "Speaker" },
-    projector_screen: { w: 220, h: 28, color: "#cbd5e1", label: "Screen" },
-    bar_area: { w: 140, h: 64, color: WOOD, label: "Bar" },
-    gift_table: { w: 96, h: 48, color: LINEN, label: "Gifts" },
-    lounge_sofa: { w: 180, h: 64, color: "#c4b5fd", label: "Lounge" },
-    plant_decor: { w: 32, h: 32, color: GREEN, label: "" },
-    reserved_area: { w: 160, h: 72, color: "#c9b8a0", label: "Reserved" },
-    church_pew: { w: 240, h: 28, color: WOOD, label: "Pew" },
-    altar: { w: 220, h: 90, color: "#f6f1e8", label: "Altar" },
-    outdoor_tent: { w: 280, h: 180, color: "#fef3c7", label: "Tent" },
-    garden_arbor: { w: 120, h: 96, color: "#86efac", label: "Arbor" },
-    text_label: { w: 200, h: 28, color: "#38bdf8", label: "Label" },
-  };
+export function defaultObjectForType(type: CanvasObjectType): Omit<CanvasObject, "id"> {
+  const defaults: Record<CanvasObjectType, { w: number; h: number; color: string; label: string }> =
+    {
+      round_table: { w: 140, h: 140, color: LINEN, label: "Round table" },
+      rectangular_table: { w: 160, h: 72, color: LINEN, label: "Banquet table" },
+      chair: {
+        w: chairRingSpanPxForVenue("ballroom"),
+        h: chairRingSpanPxForVenue("ballroom"),
+        color: WOOD,
+        label: "",
+      },
+      sweetheart_table: { w: 200, h: 104, color: GOLD, label: "Sweetheart" },
+      stage: { w: 320, h: 96, color: SLATE, label: "Stage" },
+      dance_floor: { w: 240, h: 200, color: "#d8cfc0", label: "Dance floor" },
+      entrance: { w: 72, h: 40, color: GREEN, label: "Entrance" },
+      exit: { w: 72, h: 40, color: GREEN, label: "Exit" },
+      buffet_table: { w: 200, h: 56, color: WOOD, label: "Buffet" },
+      dessert_table: { w: 120, h: 48, color: LINEN, label: "Dessert" },
+      registration_table: { w: 140, h: 56, color: LINEN, label: "Registration" },
+      photo_booth: { w: 100, h: 72, color: "#c4b5fd", label: "Photo booth" },
+      aisle: { w: 48, h: 200, color: "#e8e2d8", label: "Aisle" },
+      ceremony_arch: { w: 140, h: 64, color: GREEN, label: "Arch" },
+      flower_stand: { w: 32, h: 32, color: GREEN, label: "" },
+      speaker: { w: 36, h: 36, color: "#94a3b8", label: "Speaker" },
+      projector_screen: { w: 220, h: 28, color: "#cbd5e1", label: "Screen" },
+      bar_area: { w: 140, h: 64, color: WOOD, label: "Bar" },
+      gift_table: { w: 96, h: 48, color: LINEN, label: "Gifts" },
+      lounge_sofa: { w: 180, h: 64, color: "#c4b5fd", label: "Lounge" },
+      plant_decor: { w: 32, h: 32, color: GREEN, label: "" },
+      reserved_area: { w: 160, h: 72, color: "#c9b8a0", label: "Reserved" },
+      church_pew: { w: 240, h: 28, color: WOOD, label: "Pew" },
+      altar: { w: 220, h: 90, color: "#f6f1e8", label: "Altar" },
+      outdoor_tent: { w: 280, h: 180, color: "#fef3c7", label: "Tent" },
+      garden_arbor: { w: 120, h: 96, color: "#86efac", label: "Arbor" },
+      text_label: { w: 200, h: 28, color: "#38bdf8", label: "Label" },
+    };
   const d = defaults[type];
   return {
     type,

@@ -10,13 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import * as THREE from "three";
-import {
-  ContactShadows,
-  Environment,
-  OrbitControls,
-  Sky,
-  useGLTF,
-} from "@react-three/drei";
+import { ContactShadows, Environment, OrbitControls, Sky, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { CanvasObject, VenueSetting } from "@/types/layout";
@@ -131,8 +125,7 @@ function BallroomRoom({
   const mpp = LAYOUT_SCENE_METERS_PER_PX;
   const fw = canvasW * mpp;
   const fd = canvasH * mpp;
-  const wallH =
-    venueSetting === "outdoor_garden" ? 2.2 : venueSetting === "church" ? 4.4 : 2.95;
+  const wallH = venueSetting === "outdoor_garden" ? 2.2 : venueSetting === "church" ? 4.4 : 2.95;
   const wallT = 0.12;
   const { wallHex, floorHex, woodWalls } = useMemo(() => {
     if (venueSetting === "church") {
@@ -231,13 +224,28 @@ function BallroomRoom({
       </mesh>
       {showWalls && venueSetting !== "outdoor_garden" ? (
         <>
-          <mesh position={[0, wallH / 2, -fd / 2 - wallT / 2]} receiveShadow castShadow geometry={backWallGeo}>
+          <mesh
+            position={[0, wallH / 2, -fd / 2 - wallT / 2]}
+            receiveShadow
+            castShadow
+            geometry={backWallGeo}
+          >
             <meshPhysicalMaterial {...wallMatProps} />
           </mesh>
-          <mesh position={[-fw / 2 - wallT / 2, wallH / 2, 0]} receiveShadow castShadow geometry={sideWallGeo}>
+          <mesh
+            position={[-fw / 2 - wallT / 2, wallH / 2, 0]}
+            receiveShadow
+            castShadow
+            geometry={sideWallGeo}
+          >
             <meshPhysicalMaterial {...wallMatProps} />
           </mesh>
-          <mesh position={[fw / 2 + wallT / 2, wallH / 2, 0]} receiveShadow castShadow geometry={sideWallGeo}>
+          <mesh
+            position={[fw / 2 + wallT / 2, wallH / 2, 0]}
+            receiveShadow
+            castShadow
+            geometry={sideWallGeo}
+          >
             <meshPhysicalMaterial {...wallMatProps} />
           </mesh>
           {venueSetting === "church" ? <ChurchWindows fw={fw} fd={fd} wallH={wallH} /> : null}
@@ -267,7 +275,11 @@ function Tree({ x, z, h, seed }: { x: number; z: number; h: number; seed: number
       {blobs.map((b, i) => (
         <mesh key={i} position={[b.dx, b.dy, b.dx * 0.3]} castShadow>
           <icosahedronGeometry args={[b.r, 1]} />
-          <meshStandardMaterial color={leaves[(seed + i) % leaves.length]} roughness={0.82} flatShading />
+          <meshStandardMaterial
+            color={leaves[(seed + i) % leaves.length]}
+            roughness={0.82}
+            flatShading
+          />
         </mesh>
       ))}
     </group>
@@ -398,7 +410,12 @@ function AntlerChandelier({ scale = 1.25 }: { scale?: number }) {
       {/* downrod + central hub */}
       <mesh position={[0, 0.2, 0]}>
         <cylinderGeometry args={[0.016, 0.016, 0.4, 8]} />
-        <meshPhysicalMaterial color="#43321d" roughness={0.5} metalness={0.5} envMapIntensity={0.7} />
+        <meshPhysicalMaterial
+          color="#43321d"
+          roughness={0.5}
+          metalness={0.5}
+          envMapIntensity={0.7}
+        />
       </mesh>
       <mesh castShadow position={[0, 0.05, 0]}>
         <sphereGeometry args={[0.1, 20, 16]} />
@@ -413,7 +430,11 @@ function AntlerChandelier({ scale = 1.25 }: { scale?: number }) {
               <mesh
                 key={bi}
                 castShadow
-                position={[b.x + (Math.cos(b.ang) * b.len) / 2, b.y + (Math.sin(b.ang) * b.len) / 2, 0]}
+                position={[
+                  b.x + (Math.cos(b.ang) * b.len) / 2,
+                  b.y + (Math.sin(b.ang) * b.len) / 2,
+                  0,
+                ]}
                 rotation={[0, 0, b.ang - Math.PI / 2]}
               >
                 <cylinderGeometry args={[b.r1, b.r0, b.len, 8]} />
@@ -787,8 +808,7 @@ function Chair3D({
     [fx, fz],
   );
   const backGeo = useMemo(
-    () =>
-      new RoundedBoxGeometry(fx * 0.92, 0.38, 0.065, 2, Math.min(0.02, fx * 0.055)),
+    () => new RoundedBoxGeometry(fx * 0.92, 0.38, 0.065, 2, Math.min(0.02, fx * 0.055)),
     [fx],
   );
 
@@ -916,7 +936,13 @@ function CrossbackChair({
       </mesh>
       <mesh position={[0, seatY + 0.035, 0]} castShadow receiveShadow>
         <boxGeometry args={[fx * 0.78, 0.03, fz * 0.74]} />
-        <meshPhysicalMaterial color={seat} roughness={0.7} metalness={0.02} sheen={0.4} envMapIntensity={0.5} />
+        <meshPhysicalMaterial
+          color={seat}
+          roughness={0.7}
+          metalness={0.02}
+          sheen={0.4}
+          envMapIntensity={0.5}
+        />
       </mesh>
       {/* X cross brace on the back */}
       <mesh position={[0, braceY, -halfZ]} rotation={[0, 0, braceAng]} castShadow>
@@ -975,7 +1001,15 @@ function ThemedChair({
   }
   const asset = getModelAsset("chair");
   const fallback = (
-    <Chair3D wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} color={theme.chairUpholsteryHex} selected={selected} />
+    <Chair3D
+      wx={wx}
+      wz={wz}
+      fx={fx}
+      fz={fz}
+      rotY={rotY}
+      color={theme.chairUpholsteryHex}
+      selected={selected}
+    />
   );
   return asset ? (
     <GltfLayoutObject
@@ -1095,7 +1129,12 @@ function ElegantTable({
         {legs.map((p, i) => (
           <mesh key={`leg-${i}`} position={p} castShadow receiveShadow>
             <cylinderGeometry args={[legR, legR * 0.85, legH, 12]} />
-            <meshPhysicalMaterial color="#5a4632" roughness={0.55} metalness={0.18} envMapIntensity={0.5} />
+            <meshPhysicalMaterial
+              color="#5a4632"
+              roughness={0.55}
+              metalness={0.18}
+              envMapIntensity={0.5}
+            />
           </mesh>
         ))}
         {/* lap-length linen apron — not a floor-length skirt */}
@@ -1105,11 +1144,22 @@ function ElegantTable({
         </mesh>
         <mesh position={[0, topY, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[r * 1.03, r * 1.03, 0.04, 48]} />
-          <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
+          <meshPhysicalMaterial
+            color={theme.tabletopHex}
+            roughness={0.68}
+            metalness={0.02}
+            envMapIntensity={0.6}
+          />
         </mesh>
         <mesh position={[0, topY + 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[r * 0.98, 0.01, 8, 48]} />
-          <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.08} sheen={0.5} envMapIntensity={0.7} />
+          <meshPhysicalMaterial
+            color={accent}
+            roughness={0.5}
+            metalness={0.08}
+            sheen={0.5}
+            envMapIntensity={0.7}
+          />
         </mesh>
         {withCenterpiece ? (
           <group position={[0, topY + 0.04, 0]}>
@@ -1132,12 +1182,25 @@ function ElegantTable({
       </mesh>
       <mesh position={[0, rth + 0.012, 0]} castShadow receiveShadow>
         <RoundedBoxFitted w={fx} d={fz} radius={topR} />
-        <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.7} metalness={0.02} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color={theme.tabletopHex}
+          roughness={0.7}
+          metalness={0.02}
+          envMapIntensity={0.6}
+        />
       </mesh>
       {/* table runner down the longer axis */}
       <mesh position={[0, rth + 0.03, 0]}>
-        <boxGeometry args={fx >= fz ? [fx * 0.96, 0.012, fz * 0.32] : [fx * 0.32, 0.012, fz * 0.96]} />
-        <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.06} sheen={0.55} envMapIntensity={0.75} />
+        <boxGeometry
+          args={fx >= fz ? [fx * 0.96, 0.012, fz * 0.32] : [fx * 0.32, 0.012, fz * 0.96]}
+        />
+        <meshPhysicalMaterial
+          color={accent}
+          roughness={0.5}
+          metalness={0.06}
+          sheen={0.55}
+          envMapIntensity={0.75}
+        />
       </mesh>
       {withCenterpiece
         ? (() => {
@@ -1177,7 +1240,11 @@ function FlowerBlooms({ radius, count }: { radius: number; count: number }) {
       const rr = Math.sqrt(Math.max(0, 1 - yy * yy));
       const theta = ga * i;
       arr.push({
-        p: [Math.cos(theta) * rr * radius, yy * radius * 0.85 + radius * 0.08, Math.sin(theta) * rr * radius],
+        p: [
+          Math.cos(theta) * rr * radius,
+          yy * radius * 0.85 + radius * 0.08,
+          Math.sin(theta) * rr * radius,
+        ],
         s: radius * (0.24 + ((i * 7) % 5) * 0.018),
         c: BLOOM_PALETTE[i % BLOOM_PALETTE.length],
       });
@@ -1211,7 +1278,12 @@ function FlowerBlooms({ radius, count }: { radius: number; count: number }) {
             castShadow
           >
             <coneGeometry args={[radius * 0.16, radius * 0.55, 6]} />
-            <meshPhysicalMaterial color={LEAF_HEX} roughness={0.72} metalness={0.02} envMapIntensity={0.5} />
+            <meshPhysicalMaterial
+              color={LEAF_HEX}
+              roughness={0.72}
+              metalness={0.02}
+              envMapIntensity={0.5}
+            />
           </mesh>
         );
       })}
@@ -1254,7 +1326,13 @@ function FloralArrangement({ variant, accent }: { variant: "stand" | "low"; acce
         {/* accent ribbon at the bowl rim */}
         <mesh position={[0, vaseH + 0.13, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.16, 0.012, 8, 32]} />
-          <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.1} sheen={0.5} envMapIntensity={0.7} />
+          <meshPhysicalMaterial
+            color={accent}
+            roughness={0.5}
+            metalness={0.1}
+            sheen={0.5}
+            envMapIntensity={0.7}
+          />
         </mesh>
         <group position={[0, vaseH + 0.2, 0]}>
           <FlowerBlooms radius={0.24} count={30} />
@@ -1271,7 +1349,13 @@ function FloralArrangement({ variant, accent }: { variant: "stand" | "low"; acce
       </mesh>
       <mesh position={[0, 0.065, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.1, 0.009, 8, 28]} />
-        <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.1} sheen={0.5} envMapIntensity={0.7} />
+        <meshPhysicalMaterial
+          color={accent}
+          roughness={0.5}
+          metalness={0.1}
+          sheen={0.5}
+          envMapIntensity={0.7}
+        />
       </mesh>
       <group position={[0, 0.085, 0]}>
         <FlowerBlooms radius={0.155} count={20} />
@@ -1356,7 +1440,12 @@ function SweetheartTable({
       {legs.map((p, i) => (
         <mesh key={`leg-${i}`} position={p} castShadow receiveShadow>
           <cylinderGeometry args={[legR, legR * 0.85, legH, 12]} />
-          <meshPhysicalMaterial color="#5a4632" roughness={0.55} metalness={0.18} envMapIntensity={0.5} />
+          <meshPhysicalMaterial
+            color="#5a4632"
+            roughness={0.55}
+            metalness={0.18}
+            envMapIntensity={0.5}
+          />
         </mesh>
       ))}
       {/* lap-length cloth (top at topH, drapes partway so the legs show) */}
@@ -1365,12 +1454,23 @@ function SweetheartTable({
       </mesh>
       {/* tabletop surface */}
       <mesh position={[0, topH, 0]} castShadow receiveShadow geometry={topGeo}>
-        <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color={theme.tabletopHex}
+          roughness={0.68}
+          metalness={0.02}
+          envMapIntensity={0.6}
+        />
       </mesh>
       {/* runner down the length */}
       <mesh position={[0, topH + 0.03, 0]}>
         <boxGeometry args={[w * 0.92, 0.012, d * 0.34]} />
-        <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.06} sheen={0.55} envMapIntensity={0.75} />
+        <meshPhysicalMaterial
+          color={accent}
+          roughness={0.5}
+          metalness={0.06}
+          sheen={0.55}
+          envMapIntensity={0.75}
+        />
       </mesh>
       {/* floral garland along the front edge */}
       {Array.from({ length: garlandN }).map((_, i) => {
@@ -1528,7 +1628,13 @@ function LeggedBanquetTable({
         {/* greenery runner */}
         <mesh position={[0, topH + 0.04, 0]}>
           <boxGeometry args={along ? [w * 0.9, 0.018, d * 0.26] : [w * 0.26, 0.018, d * 0.9]} />
-          <meshPhysicalMaterial color={LEAF_HEX} roughness={0.7} metalness={0.02} sheen={0.4} envMapIntensity={0.5} />
+          <meshPhysicalMaterial
+            color={LEAF_HEX}
+            roughness={0.7}
+            metalness={0.02}
+            sheen={0.4}
+            envMapIntensity={0.5}
+          />
         </mesh>
         {centerpieces}
         {selected ? <SelectionRing radius={Math.max(w, d) / 2} /> : null}
@@ -1541,18 +1647,34 @@ function LeggedBanquetTable({
       {legs.map((p, i) => (
         <mesh key={`leg-${i}`} position={p} castShadow receiveShadow>
           <cylinderGeometry args={[legR, legR * 0.85, legH, 12]} />
-          <meshPhysicalMaterial color="#5a4632" roughness={0.55} metalness={0.18} envMapIntensity={0.5} />
+          <meshPhysicalMaterial
+            color="#5a4632"
+            roughness={0.55}
+            metalness={0.18}
+            envMapIntensity={0.5}
+          />
         </mesh>
       ))}
       <mesh position={[0, topH - clothH / 2, 0]} castShadow receiveShadow geometry={clothGeo}>
         {linen}
       </mesh>
       <mesh position={[0, topH, 0]} castShadow receiveShadow geometry={topGeo}>
-        <meshPhysicalMaterial color={theme.tabletopHex} roughness={0.68} metalness={0.02} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color={theme.tabletopHex}
+          roughness={0.68}
+          metalness={0.02}
+          envMapIntensity={0.6}
+        />
       </mesh>
       <mesh position={[0, topH + 0.03, 0]}>
         <boxGeometry args={along ? [w * 0.92, 0.012, d * 0.34] : [w * 0.34, 0.012, d * 0.92]} />
-        <meshPhysicalMaterial color={accent} roughness={0.5} metalness={0.06} sheen={0.55} envMapIntensity={0.75} />
+        <meshPhysicalMaterial
+          color={accent}
+          roughness={0.5}
+          metalness={0.06}
+          sheen={0.55}
+          envMapIntensity={0.75}
+        />
       </mesh>
       {centerpieces}
       {selected ? <SelectionRing radius={Math.max(w, d) / 2} /> : null}
@@ -1596,17 +1718,33 @@ function CeremonyArch({
       {[-span, span].map((x, i) => (
         <mesh key={i} position={[x, postH / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.055, 0.06, postH, 18]} />
-          <meshPhysicalMaterial color={frameHex} roughness={0.6} metalness={0.05} envMapIntensity={0.6} />
+          <meshPhysicalMaterial
+            color={frameHex}
+            roughness={0.6}
+            metalness={0.05}
+            envMapIntensity={0.6}
+          />
         </mesh>
       ))}
       <mesh position={[0, postH, 0]} castShadow>
         <torusGeometry args={[span, 0.055, 16, 40, Math.PI]} />
-        <meshPhysicalMaterial color={frameHex} roughness={0.6} metalness={0.05} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color={frameHex}
+          roughness={0.6}
+          metalness={0.05}
+          envMapIntensity={0.6}
+        />
       </mesh>
       {florals.map((f, i) => (
         <mesh key={`f${i}`} position={[f[0], f[1], f[2]]} castShadow>
           <icosahedronGeometry args={[0.13, 1]} />
-          <meshPhysicalMaterial color={f[3]} roughness={0.65} metalness={0.03} sheen={0.4} envMapIntensity={0.6} />
+          <meshPhysicalMaterial
+            color={f[3]}
+            roughness={0.65}
+            metalness={0.03}
+            sheen={0.4}
+            envMapIntensity={0.6}
+          />
         </mesh>
       ))}
       {selected ? <SelectionRing radius={span * 1.2} /> : null}
@@ -1641,26 +1779,52 @@ function Stage({
     <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
       {/* riser body (skirt) */}
       <mesh position={[0, th / 2, 0]} castShadow receiveShadow geometry={deck}>
-        <meshPhysicalMaterial color="#3b332e" roughness={0.62} metalness={0.06} envMapIntensity={0.55} />
+        <meshPhysicalMaterial
+          color="#3b332e"
+          roughness={0.62}
+          metalness={0.06}
+          envMapIntensity={0.55}
+        />
       </mesh>
       {/* carpet covering the deck */}
       <mesh position={[0, th + 0.01, 0]} receiveShadow>
         <boxGeometry args={[fx * 0.96, 0.02, fz * 0.96]} />
-        <meshPhysicalMaterial color={carpet} roughness={0.86} metalness={0.02} sheen={0.3} envMapIntensity={0.4} />
+        <meshPhysicalMaterial
+          color={carpet}
+          roughness={0.86}
+          metalness={0.02}
+          sheen={0.3}
+          envMapIntensity={0.4}
+        />
       </mesh>
       {/* gold trim along the top edge */}
       <mesh position={[0, th + 0.002, 0]}>
         <boxGeometry args={[fx, 0.02, fz]} />
-        <meshPhysicalMaterial color={accent} roughness={0.4} metalness={0.5} envMapIntensity={1.1} />
+        <meshPhysicalMaterial
+          color={accent}
+          roughness={0.4}
+          metalness={0.5}
+          envMapIntensity={1.1}
+        />
       </mesh>
       {/* two front steps */}
       <mesh position={[0, th * 0.34, fz / 2 + 0.07]} castShadow receiveShadow>
         <boxGeometry args={[fx * 0.46, th * 0.68, 0.14]} />
-        <meshPhysicalMaterial color="#3b332e" roughness={0.62} metalness={0.06} envMapIntensity={0.55} />
+        <meshPhysicalMaterial
+          color="#3b332e"
+          roughness={0.62}
+          metalness={0.06}
+          envMapIntensity={0.55}
+        />
       </mesh>
       <mesh position={[0, th * 0.5, fz / 2 + 0.07]} receiveShadow>
         <boxGeometry args={[fx * 0.46, 0.016, 0.14]} />
-        <meshPhysicalMaterial color={carpet} roughness={0.86} metalness={0.02} envMapIntensity={0.4} />
+        <meshPhysicalMaterial
+          color={carpet}
+          roughness={0.86}
+          metalness={0.02}
+          envMapIntensity={0.4}
+        />
       </mesh>
       {selected ? <SelectionRing radius={Math.max(fx, fz) / 2} /> : null}
     </group>
@@ -1697,25 +1861,51 @@ function SpeakerStand({
       {/* base */}
       <mesh position={[0, 0.02, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[cabW * 0.42, cabW * 0.46, 0.04, 24]} />
-        <meshPhysicalMaterial color="#1f1f22" roughness={0.6} metalness={0.3} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color="#1f1f22"
+          roughness={0.6}
+          metalness={0.3}
+          envMapIntensity={0.6}
+        />
       </mesh>
       {/* pole */}
       <mesh position={[0, standH / 2, 0]} castShadow>
         <cylinderGeometry args={[0.022, 0.026, standH, 16]} />
-        <meshPhysicalMaterial color="#3a3a3e" roughness={0.45} metalness={0.6} envMapIntensity={0.8} />
+        <meshPhysicalMaterial
+          color="#3a3a3e"
+          roughness={0.45}
+          metalness={0.6}
+          envMapIntensity={0.8}
+        />
       </mesh>
       {/* cabinet */}
       <mesh position={[0, standH + cabH / 2, 0]} castShadow receiveShadow geometry={cab}>
-        <meshPhysicalMaterial color={cabHex} roughness={0.55} metalness={0.18} clearcoat={0.12} envMapIntensity={0.7} />
+        <meshPhysicalMaterial
+          color={cabHex}
+          roughness={0.55}
+          metalness={0.18}
+          clearcoat={0.12}
+          envMapIntensity={0.7}
+        />
       </mesh>
       {/* woofer + tweeter on the front (+Z) face */}
       <mesh position={[0, standH + cabH * 0.38, cabD / 2 + 0.001]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[cabW * 0.3, cabW * 0.3, 0.02, 24]} />
-        <meshPhysicalMaterial color="#141416" roughness={0.7} metalness={0.2} envMapIntensity={0.5} />
+        <meshPhysicalMaterial
+          color="#141416"
+          roughness={0.7}
+          metalness={0.2}
+          envMapIntensity={0.5}
+        />
       </mesh>
       <mesh position={[0, standH + cabH * 0.72, cabD / 2 + 0.001]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[cabW * 0.12, cabW * 0.12, 0.02, 20]} />
-        <meshPhysicalMaterial color="#141416" roughness={0.6} metalness={0.3} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color="#141416"
+          roughness={0.6}
+          metalness={0.3}
+          envMapIntensity={0.6}
+        />
       </mesh>
       {selected ? <SelectionRing radius={cabW * 0.7} /> : null}
     </group>
@@ -1752,22 +1942,42 @@ function ProjectorScreen({
       {[-legX, legX].map((x, i) => (
         <mesh key={i} position={[x, bottom / 2, 0]} castShadow>
           <cylinderGeometry args={[0.022, 0.028, bottom, 14]} />
-          <meshPhysicalMaterial color="#3a3a3e" roughness={0.45} metalness={0.6} envMapIntensity={0.8} />
+          <meshPhysicalMaterial
+            color="#3a3a3e"
+            roughness={0.45}
+            metalness={0.6}
+            envMapIntensity={0.8}
+          />
         </mesh>
       ))}
       {/* foot bar */}
       <mesh position={[0, 0.02, 0]} castShadow>
         <boxGeometry args={[screenW * 0.96, 0.04, 0.16]} />
-        <meshPhysicalMaterial color="#2f2f33" roughness={0.5} metalness={0.4} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color="#2f2f33"
+          roughness={0.5}
+          metalness={0.4}
+          envMapIntensity={0.6}
+        />
       </mesh>
       {/* frame */}
       <mesh position={[0, bottom + screenH / 2, -0.012]} castShadow receiveShadow geometry={frame}>
-        <meshPhysicalMaterial color="#2a2a2e" roughness={0.5} metalness={0.3} envMapIntensity={0.7} />
+        <meshPhysicalMaterial
+          color="#2a2a2e"
+          roughness={0.5}
+          metalness={0.3}
+          envMapIntensity={0.7}
+        />
       </mesh>
       {/* screen surface */}
       <mesh position={[0, bottom + screenH / 2, 0.012]} receiveShadow>
         <boxGeometry args={[screenW, screenH, 0.012]} />
-        <meshPhysicalMaterial color="#f4f4f0" roughness={0.55} metalness={0.0} envMapIntensity={0.5} />
+        <meshPhysicalMaterial
+          color="#f4f4f0"
+          roughness={0.55}
+          metalness={0.0}
+          envMapIntensity={0.5}
+        />
       </mesh>
       {selected ? <SelectionRing radius={screenW * 0.5} /> : null}
     </group>
@@ -1799,12 +2009,22 @@ function Doorway({
       {[-half, half].map((x, i) => (
         <mesh key={i} position={[x, h / 2, 0]} castShadow receiveShadow>
           <boxGeometry args={[postT, h, postT]} />
-          <meshPhysicalMaterial color="#efe9dd" roughness={0.6} metalness={0.04} envMapIntensity={0.6} />
+          <meshPhysicalMaterial
+            color="#efe9dd"
+            roughness={0.6}
+            metalness={0.04}
+            envMapIntensity={0.6}
+          />
         </mesh>
       ))}
       <mesh position={[0, h - postT / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[fx * 0.9 + postT, postT, postT]} />
-        <meshPhysicalMaterial color="#efe9dd" roughness={0.6} metalness={0.04} envMapIntensity={0.6} />
+        <meshPhysicalMaterial
+          color="#efe9dd"
+          roughness={0.6}
+          metalness={0.04}
+          envMapIntensity={0.6}
+        />
       </mesh>
       {/* sheer drape swag */}
       <mesh position={[0, h * 0.62, 0]}>
@@ -1852,30 +2072,56 @@ function PhotoBooth({
     <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
       {/* curtain backdrop */}
       <mesh position={[0, boothH * 0.46, backZ]} castShadow receiveShadow geometry={backdrop}>
-        <meshPhysicalMaterial color={accent} roughness={0.7} metalness={0.02} sheen={0.6} sheenColor="#ffffff" envMapIntensity={0.5} />
+        <meshPhysicalMaterial
+          color={accent}
+          roughness={0.7}
+          metalness={0.02}
+          sheen={0.6}
+          sheenColor="#ffffff"
+          envMapIntensity={0.5}
+        />
       </mesh>
       {/* side posts */}
       {[-w / 2, w / 2].map((x, i) => (
         <mesh key={i} position={[x, boothH / 2, backZ]} castShadow>
           <cylinderGeometry args={[postT * 0.5, postT * 0.5, boothH, 14]} />
-          <meshPhysicalMaterial color="#d9b25a" roughness={0.4} metalness={0.5} envMapIntensity={1.0} />
+          <meshPhysicalMaterial
+            color="#d9b25a"
+            roughness={0.4}
+            metalness={0.5}
+            envMapIntensity={1.0}
+          />
         </mesh>
       ))}
       {/* top valance bar */}
       <mesh position={[0, boothH, backZ]} rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[postT * 0.5, postT * 0.5, w + postT, 14]} />
-        <meshPhysicalMaterial color="#d9b25a" roughness={0.4} metalness={0.5} envMapIntensity={1.0} />
+        <meshPhysicalMaterial
+          color="#d9b25a"
+          roughness={0.4}
+          metalness={0.5}
+          envMapIntensity={1.0}
+        />
       </mesh>
       {/* floral hoop in front of the backdrop */}
       <mesh position={[0, boothH * 0.55, backZ + 0.18]} castShadow>
         <torusGeometry args={[Math.min(0.5, w * 0.32), 0.05, 14, 36]} />
-        <meshPhysicalMaterial color="#7d9b6a" roughness={0.7} metalness={0.03} envMapIntensity={0.5} />
+        <meshPhysicalMaterial
+          color="#7d9b6a"
+          roughness={0.7}
+          metalness={0.03}
+          envMapIntensity={0.5}
+        />
       </mesh>
       {/* little floral accents on the hoop */}
       {[0.2, 1.6, 3.0, 4.6].map((a, i) => {
         const rr = Math.min(0.5, w * 0.32);
         return (
-          <mesh key={i} position={[Math.cos(a) * rr, boothH * 0.55 + Math.sin(a) * rr, backZ + 0.18]} castShadow>
+          <mesh
+            key={i}
+            position={[Math.cos(a) * rr, boothH * 0.55 + Math.sin(a) * rr, backZ + 0.18]}
+            castShadow
+          >
             <icosahedronGeometry args={[0.07, 1]} />
             <meshPhysicalMaterial color={accent} roughness={0.65} envMapIntensity={0.5} />
           </mesh>
@@ -1927,7 +2173,12 @@ function ChurchPew({
     <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
       {/* solid end standards (front opening toward +Z) */}
       {[-sideInset, sideInset].map((x, i) => (
-        <mesh key={`s-${i}`} position={[x, (seatY + backH) / 2, -d * 0.04]} castShadow receiveShadow>
+        <mesh
+          key={`s-${i}`}
+          position={[x, (seatY + backH) / 2, -d * 0.04]}
+          castShadow
+          receiveShadow
+        >
           <boxGeometry args={[0.08, seatY + backH, d * 0.92]} />
           {woodMat}
         </mesh>
@@ -1943,7 +2194,12 @@ function ChurchPew({
         {woodMat}
       </mesh>
       {/* solid backrest, slightly reclined */}
-      <mesh position={[0, seatY + backH / 2, -d / 2 + 0.06]} rotation={[-0.1, 0, 0]} castShadow receiveShadow>
+      <mesh
+        position={[0, seatY + backH / 2, -d / 2 + 0.06]}
+        rotation={[-0.1, 0, 0]}
+        castShadow
+        receiveShadow
+      >
         <boxGeometry args={[w, backH, 0.05]} />
         {woodMat}
       </mesh>
@@ -2020,7 +2276,13 @@ function Altar({
     />
   );
   const gold = (
-    <meshPhysicalMaterial color="#caa15a" roughness={0.34} metalness={0.7} clearcoat={0.3} envMapIntensity={1.2} />
+    <meshPhysicalMaterial
+      color="#caa15a"
+      roughness={0.34}
+      metalness={0.7}
+      clearcoat={0.3}
+      envMapIntensity={1.2}
+    />
   );
 
   const bodyD = d * 0.74;
@@ -2030,7 +2292,13 @@ function Altar({
     <group position={[wx, 0, wz]} rotation={[0, rotY, 0]}>
       {/* predella step */}
       <mesh position={[0, stepH / 2, 0]} castShadow receiveShadow geometry={stepGeo}>
-        <meshPhysicalMaterial color="#7a1f2b" roughness={0.85} metalness={0.02} sheen={0.3} envMapIntensity={0.4} />
+        <meshPhysicalMaterial
+          color="#7a1f2b"
+          roughness={0.85}
+          metalness={0.02}
+          sheen={0.3}
+          envMapIntensity={0.4}
+        />
       </mesh>
       {/* draped altar body */}
       <mesh position={[0, (stepH + bodyTop) / 2, 0]} castShadow receiveShadow geometry={bodyGeo}>
@@ -2039,7 +2307,14 @@ function Altar({
       {/* coloured frontal (antependium) on the congregation side (+Z) */}
       <mesh position={[0, (stepH + bodyTop) / 2, bodyD / 2 + 0.012]}>
         <boxGeometry args={[w * 0.6, (bodyTop - stepH) * 0.74, 0.02]} />
-        <meshPhysicalMaterial color={frontal} roughness={0.55} metalness={0.08} sheen={0.5} sheenColor="#ffffff" envMapIntensity={0.7} />
+        <meshPhysicalMaterial
+          color={frontal}
+          roughness={0.55}
+          metalness={0.08}
+          sheen={0.5}
+          sheenColor="#ffffff"
+          envMapIntensity={0.7}
+        />
       </mesh>
       {/* gold trim band across the frontal */}
       <mesh position={[0, bodyTop - 0.12, bodyD / 2 + 0.02]}>
@@ -2048,7 +2323,13 @@ function Altar({
       </mesh>
       {/* stone mensa (table top) */}
       <mesh position={[0, bodyTop + 0.03, 0]} castShadow receiveShadow geometry={mensaGeo}>
-        <meshPhysicalMaterial color="#efe9dd" roughness={0.6} metalness={0.03} clearcoat={0.1} envMapIntensity={0.7} />
+        <meshPhysicalMaterial
+          color="#efe9dd"
+          roughness={0.6}
+          metalness={0.03}
+          clearcoat={0.1}
+          envMapIntensity={0.7}
+        />
       </mesh>
       {/* standing cross at the rear of the mensa */}
       <group position={[0, mensaH + 0.06, -d * 0.22]}>
@@ -2070,13 +2351,29 @@ function Altar({
           </mesh>
           <mesh position={[0, 0.15, 0]} castShadow>
             <cylinderGeometry args={[0.022, 0.024, 0.24, 12]} />
-            <meshPhysicalMaterial color="#f4ead2" roughness={0.6} metalness={0.02} envMapIntensity={0.5} />
+            <meshPhysicalMaterial
+              color="#f4ead2"
+              roughness={0.6}
+              metalness={0.02}
+              envMapIntensity={0.5}
+            />
           </mesh>
           <mesh position={[0, 0.31, 0]}>
             <sphereGeometry args={[0.02, 10, 10]} />
-            <meshStandardMaterial color="#fff3d6" emissive="#ffcf86" emissiveIntensity={3} toneMapped={false} />
+            <meshStandardMaterial
+              color="#fff3d6"
+              emissive="#ffcf86"
+              emissiveIntensity={3}
+              toneMapped={false}
+            />
           </mesh>
-          <pointLight position={[0, 0.33, 0]} intensity={1.2} distance={2.2} decay={2} color="#ffe2b0" />
+          <pointLight
+            position={[0, 0.33, 0]}
+            intensity={1.2}
+            distance={2.2}
+            decay={2}
+            color="#ffe2b0"
+          />
         </group>
       ))}
       {/* altar flowers toward the front corners */}
@@ -2131,12 +2428,7 @@ function TentCanopy({
       h,
       0,
     ]);
-    const index = new Uint16Array([
-      0, 1, 4,
-      1, 2, 4,
-      2, 3, 4,
-      3, 0, 4,
-    ]);
+    const index = new Uint16Array([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
@@ -2157,7 +2449,12 @@ function TentCanopy({
       {poles.map((p, i) => (
         <mesh key={`p-${i}`} position={p} castShadow>
           <cylinderGeometry args={[0.04, 0.05, eaveH, 12]} />
-          <meshPhysicalMaterial color="#cdbfa6" roughness={0.5} metalness={0.22} envMapIntensity={0.6} />
+          <meshPhysicalMaterial
+            color="#cdbfa6"
+            roughness={0.5}
+            metalness={0.22}
+            envMapIntensity={0.6}
+          />
         </mesh>
       ))}
       <mesh castShadow receiveShadow geometry={pyramidGeo}>
@@ -2220,8 +2517,7 @@ function LayoutObject3D({
 
   const floorDecalH = 0.014;
   const floorDecalGeo = useMemo(
-    () =>
-      new RoundedBoxGeometry(fx, floorDecalH, fz, 1, Math.min(0.008, floorDecalH * 0.45)),
+    () => new RoundedBoxGeometry(fx, floorDecalH, fz, 1, Math.min(0.008, floorDecalH * 0.45)),
     [fx, fz],
   );
 
@@ -2235,7 +2531,12 @@ function LayoutObject3D({
   if (floorOverlay) {
     const hh = floorDecalH;
     return (
-      <mesh position={[wx, hh / 2 + 0.002, wz]} rotation={[0, rotY, 0]} receiveShadow geometry={floorDecalGeo}>
+      <mesh
+        position={[wx, hh / 2 + 0.002, wz]}
+        rotation={[0, rotY, 0]}
+        receiveShadow
+        geometry={floorDecalGeo}
+      >
         <meshPhysicalMaterial
           color={color}
           transparent
@@ -2252,7 +2553,12 @@ function LayoutObject3D({
 
   if (o.type === "text_label") {
     return (
-      <mesh position={[wx, h / 2 + 0.01, wz]} rotation={[0, rotY, 0]} receiveShadow geometry={roundedGeo}>
+      <mesh
+        position={[wx, h / 2 + 0.01, wz]}
+        rotation={[0, rotY, 0]}
+        receiveShadow
+        geometry={roundedGeo}
+      >
         <meshPhysicalMaterial
           color={color}
           roughness={0.88}
@@ -2268,7 +2574,15 @@ function LayoutObject3D({
 
   if (o.type === "sweetheart_table") {
     return (
-      <SweetheartTable wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} accent={color} selected={selected} />
+      <SweetheartTable
+        wx={wx}
+        wz={wz}
+        fx={fx}
+        fz={fz}
+        rotY={rotY}
+        accent={color}
+        selected={selected}
+      />
     );
   }
 
@@ -2338,7 +2652,9 @@ function LayoutObject3D({
   }
 
   if (o.type === "photo_booth") {
-    return <PhotoBooth wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} accent={color} selected={selected} />;
+    return (
+      <PhotoBooth wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} accent={color} selected={selected} />
+    );
   }
 
   if (o.type === "plant_decor" || o.type === "flower_stand") {
@@ -2356,7 +2672,15 @@ function LayoutObject3D({
   // than a tall draped block / counter.
   if (o.type === "reserved_area") {
     return (
-      <LeggedBanquetTable wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} accent={color} selected={selected} />
+      <LeggedBanquetTable
+        wx={wx}
+        wz={wz}
+        fx={fx}
+        fz={fz}
+        rotY={rotY}
+        accent={color}
+        selected={selected}
+      />
     );
   }
 
@@ -2375,14 +2699,20 @@ function LayoutObject3D({
       const table = objects.find((t) => t.id === ringTableId);
       if (table) chairRotY = chairFacingYawRad(layoutChair, table, canvasW, canvasH);
     }
-    return (
-      <ThemedChair wx={cwx} wz={cwz} fx={cfx} fz={cfz} rotY={chairRotY} selected={selected} />
-    );
+    return <ThemedChair wx={cwx} wz={cwz} fx={cfx} fz={cfz} rotY={chairRotY} selected={selected} />;
   }
 
   if (o.type === "church_pew") {
     return (
-      <ChurchPew wx={wx} wz={wz} fx={fx} fz={fz} rotY={rotY} wood={theme.woodHex} selected={selected} />
+      <ChurchPew
+        wx={wx}
+        wz={wz}
+        fx={fx}
+        fz={fz}
+        rotY={rotY}
+        wood={theme.woodHex}
+        selected={selected}
+      />
     );
   }
 
@@ -2411,7 +2741,13 @@ function LayoutObject3D({
     );
   } else {
     primitive = (
-      <mesh position={[wx, h / 2, wz]} rotation={[0, rotY, 0]} castShadow receiveShadow geometry={roundedGeo}>
+      <mesh
+        position={[wx, h / 2, wz]}
+        rotation={[0, rotY, 0]}
+        castShadow
+        receiveShadow
+        geometry={roundedGeo}
+      >
         <meshPhysicalMaterial
           color={color}
           roughness={roughness * 0.9}
@@ -2464,14 +2800,16 @@ function AutoTableChairs({
 
   const chairs = useMemo(() => {
     if (seat <= 0) return [];
-    const positions = computeChairRingPositions(
-      table,
-      Math.min(24, seat),
-      chairPx,
-      chairPx,
-    );
+    const positions = computeChairRingPositions(table, Math.min(24, seat), chairPx, chairPx);
     return positions.map((p, i) => {
-      const chairObj = { ...chairBase, id: "", x: p.x, y: p.y, width: chairPx, height: chairPx } as CanvasObject;
+      const chairObj = {
+        ...chairBase,
+        id: "",
+        x: p.x,
+        y: p.y,
+        width: chairPx,
+        height: chairPx,
+      } as CanvasObject;
       const [cx, cz] = layoutObjectCenterXZ(chairObj, canvasW, canvasH);
       const yaw = chairFacingYawRad(chairObj, table, canvasW, canvasH);
       return { id: `${table.id}-ac-${i}`, cx, cz, yaw };
@@ -2606,17 +2944,19 @@ export function Ballroom3DScene({
         <ChandelierGroup roomSpan={roomSpan} />
       ) : null}
 
-      {showFloorZones ? floorZones.map((o) => (
-        <LayoutObject3D
-          key={o.id}
-          o={o}
-          canvasW={canvasWidth}
-          canvasH={canvasHeight}
-          selected={sel.has(o.id)}
-          floorOverlay
-          venueSetting={venueSetting}
-        />
-      )) : null}
+      {showFloorZones
+        ? floorZones.map((o) => (
+            <LayoutObject3D
+              key={o.id}
+              o={o}
+              canvasW={canvasWidth}
+              canvasH={canvasHeight}
+              selected={sel.has(o.id)}
+              floorOverlay
+              venueSetting={venueSetting}
+            />
+          ))
+        : null}
 
       {furniture.length > 0 ? (
         <group name="layout-furniture">
