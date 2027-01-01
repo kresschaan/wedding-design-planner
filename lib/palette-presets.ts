@@ -34,7 +34,7 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   {
     type: "church_pew",
     title: "Church pew",
-    description: "Nave bench — long and narrow; resize to match your rows.",
+    description: "Nave bench, long and narrow; resize to match your rows.",
     venues: ["church"],
   },
   {

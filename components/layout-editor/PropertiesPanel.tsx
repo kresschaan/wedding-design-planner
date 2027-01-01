@@ -252,8 +252,7 @@ export function PropertiesPanel({ embedded = false }: { embedded?: boolean }) {
           {obj.type.replaceAll("_", " ")}
           {selectedIds.length > 1 ? (
             <span className="block font-normal text-muted-foreground">
-              {selectedIds.length} selected — editing the lead item; Delete / Duplicate apply to
-              all.
+              {selectedIds.length} selected. Editing the lead item; Delete / Duplicate apply to all.
             </span>
           ) : null}
         </p>
@@ -402,7 +401,7 @@ export function PropertiesPanel({ embedded = false }: { embedded?: boolean }) {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Grouped items move together. Locked items show a padlock on the canvas and
-                  can&apos;t be dragged or resized — use Unlock, or drag another item in the same
+                  can&apos;t be dragged or resized. Use Unlock, or drag another item in the same
                   group. Round and banquet tables show dashed seat rings; drag a lone chair near a
                   ring to snap into a free slot on release.
                 </p>

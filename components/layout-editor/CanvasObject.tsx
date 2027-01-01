@@ -236,7 +236,7 @@ export const CanvasObjectView = memo(function CanvasObjectView({
         style={shell}
         title={
           obj.meta.locked
-            ? "Position locked — choose Unlock in the Properties panel to move or resize."
+            ? "Position locked. Choose Unlock in the Properties panel to move or resize."
             : undefined
         }
         onPointerDown={(e) => onPointerDown(e, obj.id)}

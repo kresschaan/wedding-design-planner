@@ -87,7 +87,7 @@ export function NewLayoutDialog() {
         <form className="space-y-4" noValidate onSubmit={onSubmit}>
           <div className="space-y-2">
             <Label htmlFor="nl-name">Layout name</Label>
-            <Input id="nl-name" name="name" required placeholder="Spring reception — garden tent" />
+            <Input id="nl-name" name="name" required placeholder="Spring reception, garden tent" />
           </div>
 
           <fieldset className="space-y-2">

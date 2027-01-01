@@ -66,7 +66,7 @@ export function LayoutBallroom3D() {
       </div>
       <div className="border-t border-border/60 bg-muted/20 px-3 py-2 text-center text-[11px] text-muted-foreground">
         <p>
-          Preview only — switch to{" "}
+          Preview only. Switch to{" "}
           <strong className="font-medium text-foreground">Floor plan</strong> to edit placement.
         </p>
         {attributions.length > 0 ? (
@@ -75,7 +75,7 @@ export function LayoutBallroom3D() {
             {attributions.map((a, i) => (
               <span key={a.title}>
                 {i > 0 ? " · " : ""}
-                {a.title} ({a.license}) — {a.credit}
+                {a.title} ({a.license}), {a.credit}
               </span>
             ))}
           </p>

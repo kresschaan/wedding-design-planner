@@ -220,7 +220,7 @@ export function getBccSampleLayoutObjects(): CanvasObject[] {
       width: canvasW - wall * 2,
       height: 40,
       rotation: 0,
-      label: "Grand ballroom — sample floor plan (drag items to match your venue)",
+      label: "Grand ballroom, sample floor plan (drag items to match your venue)",
       color: "#3d3a36",
       meta: {},
     }),
@@ -233,7 +233,7 @@ export function getBccSampleLayoutObjects(): CanvasObject[] {
       rotation: 0,
       label: "Buffet line",
       color: WOOD,
-      meta: { notes: "Regional cold & warm stations — lechon carving optional" },
+      meta: { notes: "Regional cold & warm stations: lechon carving optional" },
     }),
     obj({
       type: "dessert_table",
@@ -254,7 +254,7 @@ export function getBccSampleLayoutObjects(): CanvasObject[] {
       rotation: 0,
       label: "Stage & backdrop",
       color: SLATE,
-      meta: { notes: "Garden-view side — evergreen and fern backdrop" },
+      meta: { notes: "Garden-view side, evergreen and fern backdrop" },
     }),
     obj({
       type: "projector_screen",
@@ -275,7 +275,7 @@ export function getBccSampleLayoutObjects(): CanvasObject[] {
       rotation: 0,
       label: "Reserved cordon",
       color: "#c9b8a0",
-      meta: { notes: "Cool evening air — shawls basket by the door" },
+      meta: { notes: "Cool evening air: shawls basket by the door" },
     }),
     obj({
       type: "registration_table",
@@ -538,7 +538,7 @@ export function getChurchSampleLayoutObjects(): CanvasObject[] {
       width: 500,
       height: 40,
       rotation: 0,
-      label: "Cathedral ceremony — altar at front, pews face the altar (drag to fit your nave)",
+      label: "Cathedral ceremony: altar at front, pews face the altar (drag to fit your nave)",
       color: "#2e2a26",
       meta: {},
     }),
@@ -613,7 +613,7 @@ export function getChurchSampleLayoutObjects(): CanvasObject[] {
         width: 300,
         height: 34,
         rotation: 180,
-        label: r === 0 ? "Pews — left" : "",
+        label: r === 0 ? "Pews, left" : "",
         color: WOOD,
       }),
       obj({
@@ -623,7 +623,7 @@ export function getChurchSampleLayoutObjects(): CanvasObject[] {
         width: 300,
         height: 34,
         rotation: 180,
-        label: r === 0 ? "Pews — right" : "",
+        label: r === 0 ? "Pews, right" : "",
         color: WOOD,
       }),
     );
@@ -684,7 +684,7 @@ export function getGardenSampleLayoutObjects(): CanvasObject[] {
       height: 30,
       rotation: 0,
       label:
-        "Garden reception — centered screen & speakers · lawn dance floor · tent dining (resize as needed)",
+        "Garden reception: centered screen & speakers · lawn dance floor · tent dining (resize as needed)",
       color: "#2e2a26",
       meta: {},
     }),
@@ -697,7 +697,7 @@ export function getGardenSampleLayoutObjects(): CanvasObject[] {
       rotation: 0,
       label: "Outdoor stage / AV deck",
       color: SLATE,
-      meta: { notes: "Weather-rated deck — screen & PA face the dance floor" },
+      meta: { notes: "Weather-rated deck, screen & PA face the dance floor" },
     }),
     obj({
       type: "projector_screen",
@@ -738,7 +738,7 @@ export function getGardenSampleLayoutObjects(): CanvasObject[] {
       rotation: 0,
       label: "Lawn dance floor",
       color: "#d8cfc0",
-      meta: { notes: "Faces the screen & band — uplighting optional" },
+      meta: { notes: "Faces the screen & band, uplighting optional" },
     }),
     obj({
       type: "sweetheart_table",
@@ -806,7 +806,7 @@ export function getGardenSampleLayoutObjects(): CanvasObject[] {
       rotation: 0,
       label: "Tent",
       color: "#fef3c7",
-      meta: { notes: "Sailcloth / frame tent — buffet & seated dinner" },
+      meta: { notes: "Sailcloth / frame tent, buffet & seated dinner" },
     }),
     obj({
       type: "buffet_table",
@@ -817,7 +817,7 @@ export function getGardenSampleLayoutObjects(): CanvasObject[] {
       rotation: 0,
       label: "Buffet",
       color: WOOD,
-      meta: { notes: "Cold & warm stations — clear gap under tent canopy" },
+      meta: { notes: "Cold & warm stations: clear gap under tent canopy" },
     }),
     obj({
       type: "bar_area",
@@ -900,7 +900,7 @@ export function getGardenSampleLayoutObjects(): CanvasObject[] {
       color: "#c9b8a0",
       meta: {
         notes:
-          "Service parking — stops at x≈612 so it does not overlap the stage deck (starts x=650)",
+          "Service parking: stops at x≈612 so it does not overlap the stage deck (starts x=650)",
       },
     }),
   ];
