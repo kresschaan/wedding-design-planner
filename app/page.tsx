@@ -78,6 +78,15 @@ export default async function HomePage() {
           >
             Sign in
           </Link>
+          <Link
+            href="/demo"
+            className={cn(
+              buttonVariants({ size: "lg", variant: "outline" }),
+              "inline-flex min-w-[9rem] justify-center bg-background/70",
+            )}
+          >
+            Try the demo
+          </Link>
         </div>
         <ul className="grid gap-4 text-sm text-muted-foreground sm:grid-cols-3">
           <li className="rounded-xl border border-border/70 bg-card/70 p-4 shadow-sm backdrop-blur">
